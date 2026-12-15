@@ -65,6 +65,7 @@ const network = {
     { from: "R1", to: "door", active: false, disrupted: false }
   ]
 };
+const particles = [];
 
 function propagateNetwork() {
   const c1 = commutators[0];
@@ -75,6 +76,11 @@ function propagateNetwork() {
   if (poweredIds.has("R1")) poweredIds.add("door");
   for (const node of network.nodes) node.powered = poweredIds.has(node.id);
   for (const edge of network.edges) edge.active = poweredIds.has(edge.from) && poweredIds.has(edge.to);
+  for (const edge of network.edges) {
+    if (edge.active && particles.length < 100) {
+      for (let i = 0; i < 10; i++) particles.push({ x: 300, y: 480, vx: (Math.random() - 0.5) * 220, vy: (Math.random() - 0.5) * 220, life: 0.5 });
+    }
+  }
   console.log("Network nodes powered:", [...poweredIds].join(", "));
 }
 const input = {
@@ -199,6 +205,31 @@ function drawCommutators() {
     ctx.textAlign = "center";
     ctx.fillText(`${c.position + 1}/${c.positions}`, c.x, c.y + c.r + 24);
   }
+
+  function drawWires() {
+    const route = [{ x: 160, y: 410 }, { x: 300, y: 480 }, { x: 760, y: 390 }, { x: 1120, y: 552 }];
+    ctx.save();
+    ctx.lineWidth = 7;
+    ctx.setLineDash([18, 14]);
+    ctx.lineDashOffset = performance.now() * -0.03;
+    for (let i = 0; i < route.length - 1; i++) {
+      const edge = network.edges[Math.min(i, network.edges.length - 1)];
+      ctx.strokeStyle = edge.disrupted ? "#ffd166" : edge.active ? "#62e6a7" : "#c94d55";
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = edge.active ? 14 : 4;
+      ctx.beginPath();
+      ctx.moveTo(route[i].x, route[i].y);
+      ctx.quadraticCurveTo((route[i].x + route[i + 1].x) / 2, route[i].y - 40, route[i + 1].x, route[i + 1].y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+    for (const p of particles) {
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(p.x, p.y, 3, 3);
+    }
+    ctx.restore();
+  }
 }
 
 function drawDebug() {
@@ -227,6 +258,14 @@ function update(dt) {
   if (wasPressed("KeyR") && [STATE.PLAYING, STATE.PAUSED, STATE.GAME_OVER].includes(gameState)) {
     LevelManager.restartLevel();
     gameState = STATE.PLAYING;
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 300 * dt;
+    if (p.life <= 0) particles.splice(i, 1);
   }
   if (gameState !== STATE.PLAYING) return;
 
@@ -307,6 +346,7 @@ function render() {
     drawBackground();
     for (const p of platforms) drawPlatform(p);
     drawCommutators();
+    drawWires();
     drawPlayer();
     ctx.fillStyle = "#dff9ec";
     ctx.font = "18px Consolas";
