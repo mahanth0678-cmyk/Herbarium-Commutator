@@ -24,6 +24,11 @@ const player = {
   facing: 1, grounded: false, coyote: 0, jumpBuffer: 0, invulnerable: 0,
   health: 3
 };
+const platforms = [
+  { x: 0, y: 620, w: 1280, h: 100, kind: "solid" },
+  { x: 350, y: 520, w: 220, h: 24, kind: "solid" },
+  { x: 650, y: 430, w: 180, h: 18, kind: "oneway" }
+];
 const input = {
   keys: new Set(),
   pressed: new Set(),
@@ -116,6 +121,15 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawPlatform(p) {
+  ctx.fillStyle = p.kind === "oneway" ? "#263e34" : "#1a3328";
+  ctx.fillRect(p.x, p.y, p.w, p.h);
+  ctx.fillStyle = p.kind === "oneway" ? "#67c8ff" : "#62e6a7";
+  ctx.fillRect(p.x, p.y, p.w, 4);
+  ctx.strokeStyle = "rgba(98, 230, 167, 0.22)";
+  ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+}
+
 function drawDebug() {
   ctx.save();
   ctx.fillStyle = "rgba(3, 8, 6, 0.82)";
@@ -165,12 +179,31 @@ function update(dt) {
   player.vy += 1500 * dt;
 
   player.x += player.vx * dt;
+  for (const p of platforms) {
+    if (player.x + player.w > p.x && player.x < p.x + p.w &&
+        player.y + player.h > p.y && player.y < p.y + p.h) {
+      if (player.vx > 0) player.x = p.x - player.w;
+      if (player.vx < 0) player.x = p.x + p.w;
+      player.vx = 0;
+    }
+  }
+
+  player.grounded = false;
   player.y += player.vy * dt;
-  if (player.y + player.h >= 620) {
-    player.y = 620 - player.h;
-    player.vy = 0;
-    player.grounded = true;
-  } else player.grounded = false;
+  for (const p of platforms) {
+    if (p.kind === "oneway" && player.vy < 0) continue;
+    if (player.x + player.w > p.x && player.x < p.x + p.w &&
+        player.y + player.h > p.y && player.y < p.y + p.h) {
+      if (player.vy > 0) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+      } else if (player.vy < 0) {
+        player.y = p.y + p.h;
+        player.vy = 0;
+      }
+    }
+  }
   player.x = Math.max(20, Math.min(LOGICAL_WIDTH - player.w - 20, player.x));
 }
 
@@ -178,10 +211,7 @@ function render() {
   if (gameState === STATE.MENU) drawMenu();
   else {
     drawBackground();
-    ctx.fillStyle = "#1a3328";
-    ctx.fillRect(0, 620, LOGICAL_WIDTH, 100);
-    ctx.fillStyle = "#62e6a7";
-    ctx.fillRect(0, 620, LOGICAL_WIDTH, 5);
+    for (const p of platforms) drawPlatform(p);
     drawPlayer();
   }
   if (debug.show) drawDebug();
