@@ -37,6 +37,12 @@ const LEVELS = [
   { name: "The Overgrown Switchyard", objective: "Chain all three circuits", spawn: { x: 180, y: 562 }, exit: { x: 1120, y: 552 }, platforms: [], commutators: [], rotors: [], spores: [], hazardY: 700 },
   { name: "The Grand Herbarium", objective: "Restore the central mechanical system", spawn: { x: 180, y: 562 }, exit: { x: 1120, y: 552 }, platforms: [], commutators: [], rotors: [], spores: [], hazardY: 700 }
 ];
+const tutorialHints = [
+  { untilX: 330, text: "A/D or arrows to move • Space to jump" },
+  { untilX: 520, text: "Restore the commutator by rotating it with E" },
+  { untilX: 760, text: "The powered rotor raises the elevator" },
+  { untilX: 950, text: "Watch unstable glass tiles: they collapse after 2 seconds" }
+];
 const LevelManager = {
   index: 0,
   loadLevel(n) {
@@ -352,6 +358,14 @@ function drawHUD() {
   }
   ctx.fillStyle = "#dff9ec";
   ctx.fillText(LEVELS[LevelManager.index].objective, 24, 58);
+  if (LevelManager.index === 0) {
+    const hint = tutorialHints.find(h => player.x < h.untilX);
+    if (hint) {
+      ctx.fillStyle = "#67c8ff";
+      ctx.textAlign = "center";
+      ctx.fillText(hint.text, 640, 58);
+    }
+  }
   ctx.fillStyle = "#1b2d25";
   ctx.fillRect(1130, 14, 62, 36); ctx.fillRect(1204, 14, 62, 36);
   ctx.fillStyle = "#dff9ec";
