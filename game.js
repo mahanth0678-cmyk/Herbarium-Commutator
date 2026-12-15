@@ -4,6 +4,26 @@ const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
+const AudioManager = {
+  muted: false, volume: 0.18, context: null,
+  init() { if (!this.context) this.context = new (window.AudioContext || window.webkitAudioContext)(); },
+  tone(frequency, duration, type = "sine", gainScale = 1) {
+    if (this.muted) return;
+    this.init();
+    const osc = this.context.createOscillator();
+    const gain = this.context.createGain();
+    osc.frequency.value = frequency;
+    osc.type = type;
+    gain.gain.setValueAtTime(this.volume * gainScale, this.context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.context.currentTime + duration);
+    osc.connect(gain); gain.connect(this.context.destination);
+    osc.start(); osc.stop(this.context.currentTime + duration);
+  },
+  switch() { this.tone(220, 0.12, "square", 0.5); },
+  jump() { this.tone(330, 0.09, "triangle"); },
+  power() { this.tone(520, 0.22, "sine", 0.7); },
+  danger() { this.tone(90, 0.35, "sawtooth", 0.8); }
+};
 
 const STATE = Object.freeze({
   MENU: "MENU",
@@ -513,6 +533,7 @@ function update(dt) {
       c.position = (c.position + 1) % c.positions;
       c.targetPosition = c.position;
       propagateNetwork();
+      AudioManager.switch();
     }
     const targetAngle = c.targetPosition * Math.PI * 2 / c.positions;
     let delta = targetAngle - c.angle;
@@ -543,6 +564,7 @@ function update(dt) {
     player.grounded = false;
     player.coyote = 0;
     player.jumpBuffer = 0;
+    AudioManager.jump();
   }
   if (!(isKey("Space") || isKey("ArrowUp")) && player.vy < -180) player.vy += 1800 * dt;
   player.vy += 1500 * dt;
@@ -658,6 +680,7 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     debug.show = !debug.show;
   }
+  if (event.code === "KeyM") AudioManager.muted = !AudioManager.muted;
 });
 window.addEventListener("keyup", (event) => {
   input.keys.delete(event.code);
