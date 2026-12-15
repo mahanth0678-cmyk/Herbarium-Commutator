@@ -313,6 +313,39 @@ function drawCommutators() {
   }
 }
 
+function drawHUD() {
+  ctx.save();
+  ctx.fillStyle = "rgba(5, 12, 9, 0.78)";
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, 76);
+  ctx.textAlign = "left";
+  ctx.font = "700 17px Segoe UI";
+  ctx.fillStyle = "#dff9ec";
+  ctx.fillText(`LEVEL ${LevelManager.index + 1}`, 24, 28);
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = i < player.health ? "#ff5f67" : "#314039";
+    ctx.beginPath(); ctx.arc(150 + i * 24, 20, 8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = network.nodes.find(n => n.id === "door")?.powered ? "#62e6a7" : "#ff5f67";
+  ctx.fillText(network.nodes.find(n => n.id === "door")?.powered ? "POWER OK" : "POWER LOST", 240, 28);
+  ctx.fillStyle = "#67c8ff";
+  ctx.fillText(`ROTOR ${Math.round(rotor.percent * 100)}%`, 380, 28);
+  ctx.fillStyle = commutators.filter(c => c.aligned).length ? "#62e6a7" : "#ffd166";
+  ctx.fillText(`COMMUTATORS ${commutators.filter(c => c.aligned).length}/${commutators.length}`, 520, 28);
+  const countdown = fragileTiles.find(t => t.countdown !== null && !t.collapsed)?.countdown;
+  if (countdown !== null && countdown !== undefined) {
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(`TILE ${countdown.toFixed(1)}s`, 730, 28);
+  }
+  ctx.fillStyle = "#dff9ec";
+  ctx.fillText(LEVELS[LevelManager.index].objective, 24, 58);
+  ctx.fillStyle = "#1b2d25";
+  ctx.fillRect(1130, 14, 62, 36); ctx.fillRect(1204, 14, 62, 36);
+  ctx.fillStyle = "#dff9ec";
+  ctx.textAlign = "center";
+  ctx.fillText("PAUSE", 1161, 38); ctx.fillText("RESTART", 1235, 38);
+  ctx.restore();
+}
+
 function drawDebug() {
   ctx.save();
   ctx.fillStyle = "rgba(3, 8, 6, 0.82)";
@@ -396,6 +429,10 @@ function update(dt) {
   else damageModel.criticalDeadTime = 0;
   if (damageModel.criticalDeadTime > damageModel.criticalLimit) gameState = STATE.GAME_OVER;
   if (gameState !== STATE.PLAYING) return;
+  if (input.mouse.pressed) {
+    if (input.mouse.x > 1130 && input.mouse.x < 1192 && input.mouse.y < 50) gameState = STATE.PAUSED;
+    if (input.mouse.x > 1204 && input.mouse.x < 1266 && input.mouse.y < 50) LevelManager.restartLevel();
+  }
 
   for (const c of commutators) {
     const dx = player.x + player.w / 2 - c.x;
@@ -500,6 +537,7 @@ function render() {
     ctx.fillText(LEVELS[LevelManager.index].objective, 260, 64);
   }
   drawStateOverlay();
+  if (gameState !== STATE.MENU) drawHUD();
   if (debug.show) drawDebug();
 }
 
