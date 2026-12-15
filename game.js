@@ -75,6 +75,7 @@ const fragileTiles = [
 const sporeClouds = [
   { x: 680, y: 330, r: 70, speed: 24, phase: 0, pattern: "horizontal", disrupted: false }
 ];
+const damageModel = { criticalDeadTime: 0, criticalLimit: 25, shake: 0, tint: 0 };
 
 function propagateNetwork() {
   const c1 = commutators[0];
@@ -356,6 +357,24 @@ function update(dt) {
   for (const edge of network.edges) {
     edge.disrupted = sporeClouds.some(c => Math.hypot(c.x - 300, c.y - 480) < c.r);
   }
+  for (const cloud of sporeClouds) {
+    const dx = player.x + player.w / 2 - cloud.x;
+    const dy = player.y + player.h / 2 - cloud.y;
+    if (dx * dx + dy * dy < (cloud.r * 0.75) ** 2 && player.invulnerable <= 0) {
+      player.health--;
+      player.invulnerable = 1.5;
+      damageModel.shake = 0.35;
+      damageModel.tint = 0.45;
+      if (player.health <= 0) gameState = STATE.GAME_OVER;
+    }
+  }
+  player.invulnerable = Math.max(0, player.invulnerable - dt);
+  damageModel.shake = Math.max(0, damageModel.shake - dt);
+  damageModel.tint = Math.max(0, damageModel.tint - dt);
+  if (player.y > 700) gameState = STATE.GAME_OVER;
+  if (!network.nodes.find(n => n.id === "door")?.powered) damageModel.criticalDeadTime += dt;
+  else damageModel.criticalDeadTime = 0;
+  if (damageModel.criticalDeadTime > damageModel.criticalLimit) gameState = STATE.GAME_OVER;
   if (gameState !== STATE.PLAYING) return;
 
   for (const c of commutators) {
@@ -441,6 +460,10 @@ function render() {
   if (gameState === STATE.MENU) drawMenu();
   else {
     drawBackground();
+    if (damageModel.tint > 0) {
+      ctx.fillStyle = `rgba(255, 95, 103, ${damageModel.tint * 0.18})`;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    }
     for (const p of platforms) drawPlatform(p);
     drawCommutators();
     drawWires();
