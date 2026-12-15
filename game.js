@@ -52,6 +52,31 @@ const LevelManager = {
 const commutators = [
   { id: "C1", x: 300, y: 480, r: 34, positions: 4, position: 0, targetPosition: 0, angle: 0, required: 1 }
 ];
+const network = {
+  nodes: [
+    { id: "source", powered: true },
+    { id: "C1", powered: false },
+    { id: "R1", powered: false },
+    { id: "door", powered: false }
+  ],
+  edges: [
+    { from: "source", to: "C1", active: false, disrupted: false },
+    { from: "C1", to: "R1", active: false, disrupted: false },
+    { from: "R1", to: "door", active: false, disrupted: false }
+  ]
+};
+
+function propagateNetwork() {
+  const c1 = commutators[0];
+  c1.aligned = c1.position === c1.required;
+  const poweredIds = new Set(["source"]);
+  if (c1.aligned) poweredIds.add("C1");
+  if (poweredIds.has("C1")) poweredIds.add("R1");
+  if (poweredIds.has("R1")) poweredIds.add("door");
+  for (const node of network.nodes) node.powered = poweredIds.has(node.id);
+  for (const edge of network.edges) edge.active = poweredIds.has(edge.from) && poweredIds.has(edge.to);
+  console.log("Network nodes powered:", [...poweredIds].join(", "));
+}
 const input = {
   keys: new Set(),
   pressed: new Set(),
@@ -212,6 +237,7 @@ function update(dt) {
     if (c.inRange && (wasPressed("KeyE") || (input.mouse.pressed && Math.hypot(input.mouse.x - c.x, input.mouse.y - c.y) < c.r + 18))) {
       c.position = (c.position + 1) % c.positions;
       c.targetPosition = c.position;
+      propagateNetwork();
     }
     const targetAngle = c.targetPosition * Math.PI * 2 / c.positions;
     let delta = targetAngle - c.angle;
@@ -312,6 +338,7 @@ function frame(now) {
   render();
   endFrameInput();
   LevelManager.loadLevel(0);
+  propagateNetwork();
   requestAnimationFrame(frame);
 }
 
