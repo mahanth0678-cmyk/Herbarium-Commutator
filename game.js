@@ -76,6 +76,7 @@ const sporeClouds = [
   { x: 680, y: 330, r: 70, speed: 24, phase: 0, pattern: "horizontal", disrupted: false }
 ];
 const damageModel = { criticalDeadTime: 0, criticalLimit: 25, shake: 0, tint: 0 };
+const exitDoor = { x: 1120, y: 532, w: 70, h: 88 };
 
 function propagateNetwork() {
   const c1 = commutators[0];
@@ -206,6 +207,21 @@ function drawRotorAndElevator() {
   ctx.fillText(`ROTOR ${Math.round(rotor.percent * 100)}%`, rotor.x, rotor.y + rotor.r + 28);
 }
 
+function drawExitDoor() {
+  const doorPowered = network.nodes.find(n => n.id === "door")?.powered;
+  ctx.fillStyle = doorPowered ? "#62e6a7" : "#ff5f67";
+  ctx.shadowColor = ctx.fillStyle;
+  ctx.shadowBlur = 18;
+  ctx.fillRect(exitDoor.x + 8, exitDoor.y + 8, exitDoor.w - 16, exitDoor.h - 8);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#09120f";
+  ctx.fillRect(exitDoor.x + 20, exitDoor.y + 20, exitDoor.w - 40, exitDoor.h - 20);
+  ctx.fillStyle = doorPowered ? "#62e6a7" : "#ff5f67";
+  ctx.font = "700 13px Consolas";
+  ctx.textAlign = "center";
+  ctx.fillText(doorPowered ? "UNLOCKED" : "LOCKED", exitDoor.x + exitDoor.w / 2, exitDoor.y - 10);
+}
+
 function drawSporeClouds() {
   for (const cloud of sporeClouds) {
     ctx.save();
@@ -316,6 +332,7 @@ function drawDebug() {
 
 function update(dt) {
   if (wasPressed("Enter") && gameState === STATE.MENU) gameState = STATE.PLAYING;
+  if (wasPressed("Enter") && gameState === STATE.LEVEL_COMPLETE) LevelManager.nextLevel();
   if (wasPressed("Escape")) {
     if (gameState === STATE.PLAYING) gameState = STATE.PAUSED;
     else if (gameState === STATE.PAUSED) gameState = STATE.PLAYING;
@@ -369,6 +386,9 @@ function update(dt) {
     }
   }
   player.invulnerable = Math.max(0, player.invulnerable - dt);
+  const doorPowered = network.nodes.find(n => n.id === "door")?.powered;
+  if (doorPowered && player.x + player.w > exitDoor.x && player.x < exitDoor.x + exitDoor.w &&
+      player.y + player.h > exitDoor.y) gameState = STATE.LEVEL_COMPLETE;
   damageModel.shake = Math.max(0, damageModel.shake - dt);
   damageModel.tint = Math.max(0, damageModel.tint - dt);
   if (player.y > 700) gameState = STATE.GAME_OVER;
@@ -470,6 +490,7 @@ function render() {
     drawRotorAndElevator();
     drawFragileTiles();
     drawSporeClouds();
+    drawExitDoor();
     drawPlayer();
     ctx.fillStyle = "#dff9ec";
     ctx.font = "18px Consolas";
@@ -478,7 +499,22 @@ function render() {
     ctx.fillStyle = "#62e6a7";
     ctx.fillText(LEVELS[LevelManager.index].objective, 260, 64);
   }
+  drawStateOverlay();
   if (debug.show) drawDebug();
+}
+
+function drawStateOverlay() {
+  if (gameState === STATE.PLAYING) return;
+  ctx.fillStyle = "rgba(3, 8, 6, 0.72)";
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  ctx.fillStyle = "#dff9ec";
+  ctx.textAlign = "center";
+  ctx.font = "700 54px Segoe UI";
+  const title = { PAUSED: "PAUSED", LEVEL_COMPLETE: "LEVEL COMPLETE", GAME_OVER: "CRITICAL SYSTEM FAILURE", VICTORY: "VICTORY" }[gameState] || "";
+  ctx.fillText(title, 640, 300);
+  ctx.fillStyle = "#62e6a7";
+  ctx.font = "22px Consolas";
+  ctx.fillText(gameState === STATE.PAUSED ? "ESC Resume  |  R Restart" : "R Restart  |  Enter Continue", 640, 350);
 }
 
 function frame(now) {
