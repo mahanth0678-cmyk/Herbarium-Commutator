@@ -15,6 +15,7 @@ const STATE = Object.freeze({
 });
 
 let gameState = STATE.MENU;
+let unlockedLevels = Number(localStorage.getItem("herbariumUnlocked") || 1);
 let lastTime = performance.now();
 let accumulator = 0;
 const FIXED_STEP = 1 / 120;
@@ -47,7 +48,13 @@ const LevelManager = {
     player.vy = 0;
   },
   restartLevel() { this.loadLevel(this.index); },
-  nextLevel() { if (this.index < LEVELS.length - 1) this.loadLevel(this.index + 1); else gameState = STATE.VICTORY; }
+  nextLevel() {
+    if (this.index < LEVELS.length - 1) {
+      this.loadLevel(this.index + 1);
+      unlockedLevels = Math.max(unlockedLevels, this.index + 1);
+      localStorage.setItem("herbariumUnlocked", String(unlockedLevels));
+    } else gameState = STATE.VICTORY;
+  }
 };
 const commutators = [
   { id: "C1", x: 300, y: 480, r: 34, positions: 4, position: 0, targetPosition: 0, angle: 0, required: 1 }
@@ -166,6 +173,13 @@ function drawMenu() {
   ctx.fillStyle = "#d5dfd8";
   ctx.font = "22px Segoe UI";
   ctx.fillText("Press Enter to start", 640, 430);
+  ctx.fillStyle = "#17372b";
+  ctx.fillRect(520, 470, 240, 54);
+  ctx.fillStyle = "#62e6a7";
+  ctx.font = "700 20px Segoe UI";
+  ctx.fillText("START / ENTER", 640, 505);
+  ctx.font = "16px Consolas";
+  ctx.fillText(`Level select: 1-${unlockedLevels}`, 640, 548);
 }
 
 function drawPlayer() {
@@ -365,6 +379,8 @@ function drawDebug() {
 
 function update(dt) {
   if (wasPressed("Enter") && gameState === STATE.MENU) gameState = STATE.PLAYING;
+  if (gameState === STATE.MENU && input.mouse.pressed && input.mouse.x > 520 && input.mouse.x < 760 &&
+      input.mouse.y > 470 && input.mouse.y < 524) gameState = STATE.PLAYING;
   if (wasPressed("Enter") && gameState === STATE.LEVEL_COMPLETE) LevelManager.nextLevel();
   if (wasPressed("Escape")) {
     if (gameState === STATE.PLAYING) gameState = STATE.PAUSED;
