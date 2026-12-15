@@ -29,6 +29,26 @@ const platforms = [
   { x: 350, y: 520, w: 220, h: 24, kind: "solid" },
   { x: 650, y: 430, w: 180, h: 18, kind: "oneway" }
 ];
+const LEVELS = [
+  { name: "Conservatory Initiation", objective: "Restore the elevator circuit", spawn: { x: 180, y: 562 }, exit: { x: 1120, y: 552 }, platforms: [], commutators: [], rotors: [], spores: [], hazardY: 700 },
+  { name: "Contaminated Glasshouse", objective: "Align the two circuits", spawn: { x: 180, y: 562 }, exit: { x: 1120, y: 552 }, platforms: [], commutators: [], rotors: [], spores: [], hazardY: 700 },
+  { name: "The Humid Dynamo", objective: "Switch power while crossing", spawn: { x: 180, y: 562 }, exit: { x: 1120, y: 552 }, platforms: [], commutators: [], rotors: [], spores: [], hazardY: 700 },
+  { name: "The Overgrown Switchyard", objective: "Chain all three circuits", spawn: { x: 180, y: 562 }, exit: { x: 1120, y: 552 }, platforms: [], commutators: [], rotors: [], spores: [], hazardY: 700 },
+  { name: "The Grand Herbarium", objective: "Restore the central mechanical system", spawn: { x: 180, y: 562 }, exit: { x: 1120, y: 552 }, platforms: [], commutators: [], rotors: [], spores: [], hazardY: 700 }
+];
+const LevelManager = {
+  index: 0,
+  loadLevel(n) {
+    this.index = Math.max(0, Math.min(LEVELS.length - 1, n));
+    const level = LEVELS[this.index];
+    player.x = level.spawn.x;
+    player.y = level.spawn.y;
+    player.vx = 0;
+    player.vy = 0;
+  },
+  restartLevel() { this.loadLevel(this.index); },
+  nextLevel() { if (this.index < LEVELS.length - 1) this.loadLevel(this.index + 1); else gameState = STATE.VICTORY; }
+};
 const input = {
   keys: new Set(),
   pressed: new Set(),
@@ -149,6 +169,14 @@ function drawDebug() {
 
 function update(dt) {
   if (wasPressed("Enter") && gameState === STATE.MENU) gameState = STATE.PLAYING;
+  if (wasPressed("Escape")) {
+    if (gameState === STATE.PLAYING) gameState = STATE.PAUSED;
+    else if (gameState === STATE.PAUSED) gameState = STATE.PLAYING;
+  }
+  if (wasPressed("KeyR") && [STATE.PLAYING, STATE.PAUSED, STATE.GAME_OVER].includes(gameState)) {
+    LevelManager.restartLevel();
+    gameState = STATE.PLAYING;
+  }
   if (gameState !== STATE.PLAYING) return;
 
   const left = isKey("KeyA") || isKey("ArrowLeft");
@@ -213,6 +241,12 @@ function render() {
     drawBackground();
     for (const p of platforms) drawPlatform(p);
     drawPlayer();
+    ctx.fillStyle = "#dff9ec";
+    ctx.font = "18px Consolas";
+    ctx.textAlign = "left";
+    ctx.fillText(`L${LevelManager.index + 1}  ${LEVELS[LevelManager.index].name}`, 260, 38);
+    ctx.fillStyle = "#62e6a7";
+    ctx.fillText(LEVELS[LevelManager.index].objective, 260, 64);
   }
   if (debug.show) drawDebug();
 }
@@ -236,6 +270,7 @@ function frame(now) {
   }
   render();
   endFrameInput();
+  LevelManager.loadLevel(0);
   requestAnimationFrame(frame);
 }
 
