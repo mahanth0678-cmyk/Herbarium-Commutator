@@ -47,6 +47,15 @@ const LevelManager = {
   index: 0,
   loadLevel(n) {
     this.index = Math.max(0, Math.min(LEVELS.length - 1, n));
+    if (this.index === 1) {
+      commutators.splice(0, commutators.length,
+        { id: "C1", x: 300, y: 480, r: 34, positions: 4, position: 0, targetPosition: 0, angle: 0, required: 1 },
+        { id: "C2", x: 650, y: 390, r: 34, positions: 4, position: 0, targetPosition: 0, angle: 0, required: 2 },
+        { id: "C3", x: 920, y: 500, r: 34, positions: 4, position: 0, targetPosition: 0, angle: 0, required: 3 });
+      sporeClouds.splice(0, sporeClouds.length,
+        { x: 560, y: 300, r: 64, speed: 30, phase: 0, pattern: "horizontal", disrupted: false },
+        { x: 900, y: 330, r: 58, speed: 38, phase: 2, pattern: "circular", disrupted: false });
+    }
     const level = LEVELS[this.index];
     player.x = level.spawn.x;
     player.y = level.spawn.y;
@@ -92,11 +101,10 @@ const damageModel = { criticalDeadTime: 0, criticalLimit: 25, shake: 0, tint: 0 
 const exitDoor = { x: 1120, y: 532, w: 70, h: 88 };
 
 function propagateNetwork() {
-  const c1 = commutators[0];
-  c1.aligned = c1.position === c1.required;
+  for (const c of commutators) c.aligned = c.position === c.required;
   const poweredIds = new Set(["source"]);
-  if (c1.aligned) poweredIds.add("C1");
-  if (poweredIds.has("C1")) poweredIds.add("R1");
+  if (commutators[0]?.aligned) poweredIds.add("C1");
+  if (commutators.length > 1 && commutators.every(c => c.aligned)) poweredIds.add("R1");
   if (poweredIds.has("R1")) poweredIds.add("door");
   for (const node of network.nodes) node.powered = poweredIds.has(node.id);
   for (const edge of network.edges) edge.active = poweredIds.has(edge.from) && poweredIds.has(edge.to);
