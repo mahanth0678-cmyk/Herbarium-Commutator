@@ -49,6 +49,9 @@ const LevelManager = {
   restartLevel() { this.loadLevel(this.index); },
   nextLevel() { if (this.index < LEVELS.length - 1) this.loadLevel(this.index + 1); else gameState = STATE.VICTORY; }
 };
+const commutators = [
+  { id: "C1", x: 300, y: 480, r: 34, positions: 4, position: 0, targetPosition: 0, angle: 0, required: 1 }
+];
 const input = {
   keys: new Set(),
   pressed: new Set(),
@@ -150,6 +153,29 @@ function drawPlatform(p) {
   ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
 }
 
+function drawCommutators() {
+  for (const c of commutators) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.fillStyle = c.inRange ? "rgba(103, 200, 255, 0.18)" : "rgba(98, 230, 167, 0.05)";
+    ctx.beginPath(); ctx.arc(0, 0, c.r + 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#17251f";
+    ctx.strokeStyle = c.inRange ? "#67c8ff" : "#62e6a7";
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, c.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.rotate(c.angle);
+    ctx.fillStyle = "#82bd91";
+    ctx.beginPath(); ctx.ellipse(0, -10, 8, 16, 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#cce7d2";
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -22); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#dff9ec";
+    ctx.font = "14px Consolas";
+    ctx.textAlign = "center";
+    ctx.fillText(`${c.position + 1}/${c.positions}`, c.x, c.y + c.r + 24);
+  }
+}
+
 function drawDebug() {
   ctx.save();
   ctx.fillStyle = "rgba(3, 8, 6, 0.82)";
@@ -178,6 +204,20 @@ function update(dt) {
     gameState = STATE.PLAYING;
   }
   if (gameState !== STATE.PLAYING) return;
+
+  for (const c of commutators) {
+    const dx = player.x + player.w / 2 - c.x;
+    const dy = player.y + player.h / 2 - c.y;
+    c.inRange = dx * dx + dy * dy < 95 * 95;
+    if (c.inRange && (wasPressed("KeyE") || (input.mouse.pressed && Math.hypot(input.mouse.x - c.x, input.mouse.y - c.y) < c.r + 18))) {
+      c.position = (c.position + 1) % c.positions;
+      c.targetPosition = c.position;
+    }
+    const targetAngle = c.targetPosition * Math.PI * 2 / c.positions;
+    let delta = targetAngle - c.angle;
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+    c.angle += delta * Math.min(1, dt * 8);
+  }
 
   const left = isKey("KeyA") || isKey("ArrowLeft");
   const right = isKey("KeyD") || isKey("ArrowRight");
@@ -240,6 +280,7 @@ function render() {
   else {
     drawBackground();
     for (const p of platforms) drawPlatform(p);
+    drawCommutators();
     drawPlayer();
     ctx.fillStyle = "#dff9ec";
     ctx.font = "18px Consolas";
