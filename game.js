@@ -56,6 +56,12 @@ const LevelManager = {
         { x: 560, y: 300, r: 64, speed: 30, phase: 0, pattern: "horizontal", disrupted: false },
         { x: 900, y: 330, r: 58, speed: 38, phase: 2, pattern: "circular", disrupted: false });
     }
+    if (this.index === 2) {
+      commutators.splice(0, commutators.length,
+        { id: "SHARED", x: 500, y: 480, r: 38, positions: 2, position: 0, targetPosition: 0, angle: 0, required: 0, shared: true });
+      sporeClouds.splice(0, sporeClouds.length,
+        { x: 760, y: 260, r: 70, speed: 46, phase: 1, pattern: "figure-eight", disrupted: false });
+    }
     const level = LEVELS[this.index];
     player.x = level.spawn.x;
     player.y = level.spawn.y;
@@ -105,6 +111,9 @@ function propagateNetwork() {
   const poweredIds = new Set(["source"]);
   if (commutators[0]?.aligned) poweredIds.add("C1");
   if (commutators.length > 1 && commutators.every(c => c.aligned)) poweredIds.add("R1");
+  if (commutators[0]?.shared) {
+    poweredIds.add(commutators[0].position === 0 ? "R1" : "C1");
+  }
   if (poweredIds.has("R1")) poweredIds.add("door");
   for (const node of network.nodes) node.powered = poweredIds.has(node.id);
   for (const edge of network.edges) edge.active = poweredIds.has(edge.from) && poweredIds.has(edge.to);
