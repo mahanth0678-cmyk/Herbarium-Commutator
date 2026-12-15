@@ -138,6 +138,9 @@ const network = {
   ]
 };
 const particles = [];
+const ambientParticles = Array.from({ length: 45 }, (_, i) => ({
+  x: (i * 113) % LOGICAL_WIDTH, y: (i * 67) % LOGICAL_HEIGHT, phase: i * 0.37
+}));
 const rotor = { x: 760, y: 390, r: 42, angle: 0, speed: 0, percent: 0, powered: false };
 const elevator = { x: 900, y: 540, w: 150, h: 22, baseY: 540, previousY: 540, progress: 0 };
 const fragileTiles = [
@@ -286,6 +289,35 @@ function drawRotorAndElevator() {
   ctx.font = "14px Consolas";
   ctx.textAlign = "center";
   ctx.fillText(`ROTOR ${Math.round(rotor.percent * 100)}%`, rotor.x, rotor.y + rotor.r + 28);
+}
+
+function drawPolish() {
+  ctx.save();
+  const ray = ctx.createLinearGradient(140, 0, 500, 620);
+  ray.addColorStop(0, "rgba(195, 255, 220, 0.12)");
+  ray.addColorStop(1, "rgba(195, 255, 220, 0)");
+  ctx.fillStyle = ray;
+  ctx.beginPath(); ctx.moveTo(120, 0); ctx.lineTo(290, 0); ctx.lineTo(620, 620); ctx.lineTo(420, 620); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(98, 230, 167, 0.16)";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 7; i++) {
+    const x = 80 + i * 170;
+    ctx.beginPath(); ctx.moveTo(x, 0);
+    ctx.bezierCurveTo(x + 20, 100, x - 30, 180, x + 15, 260); ctx.stroke();
+  }
+  for (const p of ambientParticles) {
+    p.phase += 0.008;
+    ctx.fillStyle = "rgba(190, 225, 183, 0.24)";
+    ctx.beginPath();
+    ctx.arc((p.x + Math.sin(p.phase) * 12) % LOGICAL_WIDTH, (p.y - p.phase * 8 + LOGICAL_HEIGHT) % LOGICAL_HEIGHT, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const vignette = ctx.createRadialGradient(640, 360, 260, 640, 360, 760);
+  vignette.addColorStop(0, "rgba(0,0,0,0)");
+  vignette.addColorStop(1, "rgba(0,0,0,0.38)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  ctx.restore();
 }
 
 function drawExitDoor() {
@@ -621,6 +653,7 @@ function render() {
     drawFragileTiles();
     drawSporeClouds();
     drawExitDoor();
+    drawPolish();
     drawPlayer();
     ctx.fillStyle = "#dff9ec";
     ctx.font = "18px Consolas";
