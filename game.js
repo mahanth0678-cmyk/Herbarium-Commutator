@@ -19,6 +19,11 @@ let lastTime = performance.now();
 let accumulator = 0;
 const FIXED_STEP = 1 / 120;
 const debug = { show: true, fps: 0, frames: 0, fpsTime: 0 };
+const player = {
+  x: 180, y: 560, w: 34, h: 58, vx: 0, vy: 0,
+  facing: 1, grounded: false, coyote: 0, jumpBuffer: 0, invulnerable: 0,
+  health: 3
+};
 const input = {
   keys: new Set(),
   pressed: new Set(),
@@ -90,7 +95,25 @@ function drawMenu() {
   ctx.fillText("Botanical-Industrial Systems Repair", 640, 350);
   ctx.fillStyle = "#d5dfd8";
   ctx.font = "22px Segoe UI";
-  ctx.fillText("Starting test environment...", 640, 430);
+  ctx.fillText("Press Enter to start", 640, 430);
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
+  ctx.scale(player.facing, 1);
+  ctx.fillStyle = "#c7d9cf";
+  ctx.fillRect(-17, -29, 34, 58);
+  ctx.fillStyle = "#34584a";
+  ctx.fillRect(-17, 1, 34, 28);
+  ctx.fillStyle = "#62e6a7";
+  ctx.fillRect(-12, -20, 24, 8);
+  ctx.fillStyle = "#09120f";
+  ctx.fillRect(7, -10, 7, 4);
+  ctx.fillStyle = "#a9bdb1";
+  ctx.fillRect(-14, 29, 10, 8);
+  ctx.fillRect(4, 29, 10, 8);
+  ctx.restore();
 }
 
 function drawDebug() {
@@ -111,12 +134,56 @@ function drawDebug() {
 }
 
 function update(dt) {
-  // Phase-specific systems are added in subsequent phases.
+  if (wasPressed("Enter") && gameState === STATE.MENU) gameState = STATE.PLAYING;
+  if (gameState !== STATE.PLAYING) return;
+
+  const left = isKey("KeyA") || isKey("ArrowLeft");
+  const right = isKey("KeyD") || isKey("ArrowRight");
+  const jump = wasPressed("Space") || wasPressed("ArrowUp");
+  const axis = (right ? 1 : 0) - (left ? 1 : 0);
+  const target = axis * 300;
+  const accel = player.grounded ? 1800 : 900;
+  if (axis !== 0) {
+    player.vx += Math.sign(target - player.vx) * Math.min(Math.abs(target - player.vx), accel * dt);
+    player.facing = axis;
+  } else {
+    const drag = player.grounded ? 2200 : 450;
+    player.vx -= Math.sign(player.vx) * Math.min(Math.abs(player.vx), drag * dt);
+  }
+
+  if (player.grounded) player.coyote = 0.1;
+  else player.coyote = Math.max(0, player.coyote - dt);
+  if (jump) player.jumpBuffer = 0.1;
+  else player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+  if (player.jumpBuffer > 0 && player.coyote > 0) {
+    player.vy = -620;
+    player.grounded = false;
+    player.coyote = 0;
+    player.jumpBuffer = 0;
+  }
+  if (!(isKey("Space") || isKey("ArrowUp")) && player.vy < -180) player.vy += 1800 * dt;
+  player.vy += 1500 * dt;
+
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+  if (player.y + player.h >= 620) {
+    player.y = 620 - player.h;
+    player.vy = 0;
+    player.grounded = true;
+  } else player.grounded = false;
+  player.x = Math.max(20, Math.min(LOGICAL_WIDTH - player.w - 20, player.x));
 }
 
 function render() {
   if (gameState === STATE.MENU) drawMenu();
-  else drawBackground();
+  else {
+    drawBackground();
+    ctx.fillStyle = "#1a3328";
+    ctx.fillRect(0, 620, LOGICAL_WIDTH, 100);
+    ctx.fillStyle = "#62e6a7";
+    ctx.fillRect(0, 620, LOGICAL_WIDTH, 5);
+    drawPlayer();
+  }
   if (debug.show) drawDebug();
 }
 
