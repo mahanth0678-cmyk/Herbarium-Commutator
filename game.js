@@ -72,6 +72,20 @@ const LevelManager = {
         { x: 920, y: 260, r: 76, speed: 70, phase: 3, pattern: "figure-eight", disrupted: false });
       damageModel.criticalLimit = 12;
     }
+    if (this.index === 4) {
+      commutators.splice(0, commutators.length,
+        { id: "FINAL-A", x: 260, y: 500, r: 40, positions: 6, position: 0, targetPosition: 0, angle: 0, required: 1 },
+        { id: "FINAL-B", x: 520, y: 380, r: 40, positions: 6, position: 0, targetPosition: 0, angle: 0, required: 3 },
+        { id: "FINAL-C", x: 820, y: 500, r: 40, positions: 6, position: 0, targetPosition: 0, angle: 0, required: 5 },
+        { id: "FINAL-D", x: 1040, y: 380, r: 40, positions: 6, position: 0, targetPosition: 0, angle: 0, required: 4 });
+      sporeClouds.splice(0, sporeClouds.length,
+        { x: 420, y: 290, r: 88, speed: 72, phase: 0, pattern: "figure-eight", disrupted: false },
+        { x: 760, y: 310, r: 90, speed: 78, phase: 2, pattern: "circular", disrupted: false },
+        { x: 980, y: 250, r: 76, speed: 84, phase: 4, pattern: "horizontal", disrupted: false });
+      rotor.r = 64;
+      rotor.x = 640;
+      rotor.y = 330;
+    }
     const level = LEVELS[this.index];
     player.x = level.spawn.x;
     player.y = level.spawn.y;
