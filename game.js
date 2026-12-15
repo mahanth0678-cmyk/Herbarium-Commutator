@@ -67,7 +67,7 @@ const network = {
 };
 const particles = [];
 const rotor = { x: 760, y: 390, r: 42, angle: 0, speed: 0, percent: 0, powered: false };
-const elevator = { x: 900, y: 540, w: 150, h: 22, baseY: 540, progress: 0 };
+const elevator = { x: 900, y: 540, w: 150, h: 22, baseY: 540, previousY: 540, progress: 0 };
 
 function propagateNetwork() {
   const c1 = commutators[0];
@@ -295,6 +295,7 @@ function update(dt) {
   rotor.percent = rotor.speed / 3;
   rotor.angle += rotor.speed * dt;
   elevator.progress += (rotor.percent - elevator.progress) * Math.min(1, dt * 0.8);
+  elevator.previousY = elevator.y;
   elevator.y = elevator.baseY - elevator.progress * 190;
   if (gameState !== STATE.PLAYING) return;
 
@@ -365,6 +366,14 @@ function update(dt) {
         player.vy = 0;
       }
     }
+  }
+  if (player.x + player.w > elevator.x && player.x < elevator.x + elevator.w &&
+      player.y + player.h >= elevator.previousY && player.y + player.h <= elevator.y + elevator.h + 8 &&
+      player.vy >= 0) {
+    player.y = elevator.y - player.h;
+    player.y += elevator.y - elevator.previousY;
+    player.vy = 0;
+    player.grounded = true;
   }
   player.x = Math.max(20, Math.min(LOGICAL_WIDTH - player.w - 20, player.x));
 }
