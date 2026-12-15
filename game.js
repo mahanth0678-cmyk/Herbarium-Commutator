@@ -68,6 +68,10 @@ const network = {
 const particles = [];
 const rotor = { x: 760, y: 390, r: 42, angle: 0, speed: 0, percent: 0, powered: false };
 const elevator = { x: 900, y: 540, w: 150, h: 22, baseY: 540, previousY: 540, progress: 0 };
+const fragileTiles = [
+  { x: 520, y: 610, w: 80, h: 10, countdown: null, collapsed: false },
+  { x: 610, y: 610, w: 80, h: 10, countdown: null, collapsed: false }
+];
 
 function propagateNetwork() {
   const c1 = commutators[0];
@@ -198,6 +202,23 @@ function drawRotorAndElevator() {
   ctx.fillText(`ROTOR ${Math.round(rotor.percent * 100)}%`, rotor.x, rotor.y + rotor.r + 28);
 }
 
+function drawFragileTiles() {
+  for (const tile of fragileTiles) {
+    if (tile.collapsed) continue;
+    const stage = tile.countdown === null ? 0 : 1 - tile.countdown / 2;
+    ctx.fillStyle = `rgba(166, 218, 198, ${0.42 + stage * 0.35})`;
+    ctx.fillRect(tile.x, tile.y, tile.w, tile.h);
+    ctx.strokeStyle = stage > 0.5 ? "#ffd166" : "#67c8ff";
+    ctx.strokeRect(tile.x + 0.5, tile.y + 0.5, tile.w - 1, tile.h - 1);
+    if (tile.countdown !== null) {
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "700 18px Consolas";
+      ctx.textAlign = "center";
+      ctx.fillText(tile.countdown.toFixed(1), tile.x + tile.w / 2, tile.y - 8);
+    }
+  }
+}
+
 function drawPlatform(p) {
   ctx.fillStyle = p.kind === "oneway" ? "#263e34" : "#1a3328";
   ctx.fillRect(p.x, p.y, p.w, p.h);
@@ -297,6 +318,16 @@ function update(dt) {
   elevator.progress += (rotor.percent - elevator.progress) * Math.min(1, dt * 0.8);
   elevator.previousY = elevator.y;
   elevator.y = elevator.baseY - elevator.progress * 190;
+  for (const tile of fragileTiles) {
+    if (!tile.collapsed && player.x + player.w > tile.x && player.x < tile.x + tile.w &&
+        player.y + player.h >= tile.y - 2 && player.y + player.h <= tile.y + 8) {
+      if (tile.countdown === null) tile.countdown = 2;
+    }
+    if (tile.countdown !== null && !tile.collapsed) {
+      tile.countdown = Math.max(0, tile.countdown - dt);
+      if (tile.countdown === 0) tile.collapsed = true;
+    }
+  }
   if (gameState !== STATE.PLAYING) return;
 
   for (const c of commutators) {
@@ -386,6 +417,7 @@ function render() {
     drawCommutators();
     drawWires();
     drawRotorAndElevator();
+    drawFragileTiles();
     drawPlayer();
     ctx.fillStyle = "#dff9ec";
     ctx.font = "18px Consolas";
