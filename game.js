@@ -62,6 +62,16 @@ const LevelManager = {
       sporeClouds.splice(0, sporeClouds.length,
         { x: 760, y: 260, r: 70, speed: 46, phase: 1, pattern: "figure-eight", disrupted: false });
     }
+    if (this.index === 3) {
+      commutators.splice(0, commutators.length,
+        { id: "A", x: 300, y: 500, r: 38, positions: 6, position: 0, targetPosition: 0, angle: 0, required: 2 },
+        { id: "B", x: 700, y: 390, r: 38, positions: 6, position: 0, targetPosition: 0, angle: 0, required: 4 },
+        { id: "C", x: 1040, y: 500, r: 38, positions: 6, position: 0, targetPosition: 0, angle: 0, required: 5 });
+      sporeClouds.splice(0, sporeClouds.length,
+        { x: 620, y: 300, r: 82, speed: 65, phase: 0, pattern: "horizontal", disrupted: false },
+        { x: 920, y: 260, r: 76, speed: 70, phase: 3, pattern: "figure-eight", disrupted: false });
+      damageModel.criticalLimit = 12;
+    }
     const level = LEVELS[this.index];
     player.x = level.spawn.x;
     player.y = level.spawn.y;
