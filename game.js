@@ -66,6 +66,8 @@ const network = {
   ]
 };
 const particles = [];
+const rotor = { x: 760, y: 390, r: 42, angle: 0, speed: 0, percent: 0, powered: false };
+const elevator = { x: 900, y: 540, w: 150, h: 22, baseY: 540, progress: 0 };
 
 function propagateNetwork() {
   const c1 = commutators[0];
@@ -175,6 +177,27 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawRotorAndElevator() {
+  ctx.save();
+  ctx.translate(rotor.x, rotor.y);
+  ctx.rotate(rotor.angle);
+  ctx.fillStyle = "#263d34";
+  ctx.strokeStyle = "#67c8ff";
+  ctx.lineWidth = 5;
+  for (let i = 0; i < 8; i++) {
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-8, -58, 16, 28);
+  }
+  ctx.beginPath(); ctx.arc(0, 0, rotor.r - 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "#62e6a7";
+  ctx.fillRect(elevator.x, elevator.y, elevator.w, elevator.h);
+  ctx.fillStyle = "#dff9ec";
+  ctx.font = "14px Consolas";
+  ctx.textAlign = "center";
+  ctx.fillText(`ROTOR ${Math.round(rotor.percent * 100)}%`, rotor.x, rotor.y + rotor.r + 28);
+}
+
 function drawPlatform(p) {
   ctx.fillStyle = p.kind === "oneway" ? "#263e34" : "#1a3328";
   ctx.fillRect(p.x, p.y, p.w, p.h);
@@ -267,6 +290,12 @@ function update(dt) {
     p.vy += 300 * dt;
     if (p.life <= 0) particles.splice(i, 1);
   }
+  rotor.powered = network.nodes.find(n => n.id === "R1")?.powered === true;
+  rotor.speed += ((rotor.powered ? 3 : 0) - rotor.speed) * Math.min(1, dt * (rotor.powered ? 1.2 : 0.45));
+  rotor.percent = rotor.speed / 3;
+  rotor.angle += rotor.speed * dt;
+  elevator.progress += (rotor.percent - elevator.progress) * Math.min(1, dt * 0.8);
+  elevator.y = elevator.baseY - elevator.progress * 190;
   if (gameState !== STATE.PLAYING) return;
 
   for (const c of commutators) {
@@ -347,6 +376,7 @@ function render() {
     for (const p of platforms) drawPlatform(p);
     drawCommutators();
     drawWires();
+    drawRotorAndElevator();
     drawPlayer();
     ctx.fillStyle = "#dff9ec";
     ctx.font = "18px Consolas";
