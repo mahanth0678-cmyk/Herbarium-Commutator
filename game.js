@@ -39,7 +39,14 @@ let unlockedLevels = Number(localStorage.getItem("herbariumUnlocked") || 1);
 let lastTime = performance.now();
 let accumulator = 0;
 const FIXED_STEP = 1 / 120;
-const debug = { show: true, fps: 0, frames: 0, fpsTime: 0 };
+const debug = { show: true, fps: 0, frames: 0, fpsTime: 0, invincible: false, collision: false, network: false };
+const BALANCE = [
+  { level: 1, speed: 300, sporeSpeed: 24, tileTime: 2, critical: 25 },
+  { level: 2, speed: 300, sporeSpeed: 34, tileTime: 2, critical: 20 },
+  { level: 3, speed: 320, sporeSpeed: 46, tileTime: 2, critical: 18 },
+  { level: 4, speed: 330, sporeSpeed: 68, tileTime: 2, critical: 12 },
+  { level: 5, speed: 340, sporeSpeed: 78, tileTime: 2, critical: 10 }
+];
 const player = {
   x: 180, y: 560, w: 34, h: 58, vx: 0, vy: 0,
   facing: 1, grounded: false, coyote: 0, jumpBuffer: 0, invulnerable: 0,
@@ -470,9 +477,9 @@ function drawHUD() {
 function drawDebug() {
   ctx.save();
   ctx.fillStyle = "rgba(3, 8, 6, 0.82)";
-  ctx.fillRect(12, 12, 230, 86);
+  ctx.fillRect(12, 12, 230, 175);
   ctx.strokeStyle = "#62e6a7";
-  ctx.strokeRect(12.5, 12.5, 229, 85);
+  ctx.strokeRect(12.5, 12.5, 229, 174);
   ctx.fillStyle = "#62e6a7";
   ctx.font = "16px Consolas";
   ctx.textAlign = "left";
@@ -481,6 +488,10 @@ function drawDebug() {
   ctx.fillText("FIXED: 120 Hz", 26, 86);
   const active = [...input.keys].concat(input.mouse.down ? ["Mouse"] : []).join(", ") || "None";
   ctx.fillText(`INPUT: ${active.slice(0, 24)}`, 26, 110);
+  ctx.fillText(`INV ${debug.invincible ? "ON" : "OFF"}  COLL ${debug.collision ? "ON" : "OFF"}  NET ${debug.network ? "ON" : "OFF"}`, 26, 134);
+  if (debug.network) {
+    ctx.fillText(network.nodes.filter(n => n.powered).map(n => n.id).join(","), 26, 158);
+  }
   ctx.restore();
 }
 
@@ -533,7 +544,7 @@ function update(dt) {
   for (const cloud of sporeClouds) {
     const dx = player.x + player.w / 2 - cloud.x;
     const dy = player.y + player.h / 2 - cloud.y;
-    if (dx * dx + dy * dy < (cloud.r * 0.75) ** 2 && player.invulnerable <= 0) {
+    if (!debug.invincible && dx * dx + dy * dy < (cloud.r * 0.75) ** 2 && player.invulnerable <= 0) {
       player.health--;
       player.invulnerable = 1.5;
       damageModel.shake = 0.35;
@@ -642,6 +653,11 @@ function render() {
   if (gameState === STATE.MENU) drawMenu();
   else {
     drawBackground();
+    if (debug.collision) {
+      ctx.strokeStyle = "#67c8ff";
+      ctx.strokeRect(player.x, player.y, player.w, player.h);
+      for (const p of platforms) ctx.strokeRect(p.x, p.y, p.w, p.h);
+    }
     if (damageModel.tint > 0) {
       ctx.fillStyle = `rgba(255, 95, 103, ${damageModel.tint * 0.18})`;
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
@@ -714,6 +730,10 @@ window.addEventListener("keydown", (event) => {
     debug.show = !debug.show;
   }
   if (event.code === "KeyM") AudioManager.muted = !AudioManager.muted;
+  if (event.code === "F2") LevelManager.nextLevel();
+  if (event.code === "F3") debug.invincible = !debug.invincible;
+  if (event.code === "F4") debug.collision = !debug.collision;
+  if (event.code === "F5") debug.network = !debug.network;
 });
 window.addEventListener("keyup", (event) => {
   input.keys.delete(event.code);
