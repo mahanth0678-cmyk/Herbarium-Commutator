@@ -1,0 +1,111 @@
+"use strict";
+
+const LOGICAL_WIDTH = 1280;
+const LOGICAL_HEIGHT = 720;
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const STATE = Object.freeze({
+  MENU: "MENU",
+  PLAYING: "PLAYING",
+  PAUSED: "PAUSED",
+  LEVEL_COMPLETE: "LEVEL_COMPLETE",
+  GAME_OVER: "GAME_OVER",
+  VICTORY: "VICTORY"
+});
+
+let gameState = STATE.MENU;
+let lastTime = performance.now();
+let accumulator = 0;
+const FIXED_STEP = 1 / 120;
+const debug = { show: true, fps: 0, frames: 0, fpsTime: 0 };
+
+function drawBackground() {
+  const gradient = ctx.createRadialGradient(640, 260, 40, 640, 260, 760);
+  gradient.addColorStop(0, "#17372b");
+  gradient.addColorStop(0.55, "#0d1d17");
+  gradient.addColorStop(1, "#050807");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  ctx.strokeStyle = "rgba(126, 199, 160, 0.07)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= LOGICAL_WIDTH; x += 64) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, LOGICAL_HEIGHT); ctx.stroke();
+  }
+  for (let y = 0; y <= LOGICAL_HEIGHT; y += 64) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LOGICAL_WIDTH, y); ctx.stroke();
+  }
+}
+
+function drawMenu() {
+  ctx.fillStyle = "#08110e";
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  drawBackground();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#dff9ec";
+  ctx.font = "700 68px Segoe UI";
+  ctx.fillText("HERBARIUM COMMUTATOR", 640, 300);
+  ctx.fillStyle = "#62e6a7";
+  ctx.font = "28px Segoe UI";
+  ctx.fillText("Botanical-Industrial Systems Repair", 640, 350);
+  ctx.fillStyle = "#d5dfd8";
+  ctx.font = "22px Segoe UI";
+  ctx.fillText("Starting test environment...", 640, 430);
+}
+
+function drawDebug() {
+  ctx.save();
+  ctx.fillStyle = "rgba(3, 8, 6, 0.82)";
+  ctx.fillRect(12, 12, 230, 86);
+  ctx.strokeStyle = "#62e6a7";
+  ctx.strokeRect(12.5, 12.5, 229, 85);
+  ctx.fillStyle = "#62e6a7";
+  ctx.font = "16px Consolas";
+  ctx.textAlign = "left";
+  ctx.fillText(`FPS: ${debug.fps.toFixed(1)}`, 26, 38);
+  ctx.fillText(`STATE: ${gameState}`, 26, 62);
+  ctx.fillText("FIXED: 120 Hz", 26, 86);
+  ctx.restore();
+}
+
+function update(dt) {
+  // Phase-specific systems are added in subsequent phases.
+}
+
+function render() {
+  if (gameState === STATE.MENU) drawMenu();
+  else drawBackground();
+  if (debug.show) drawDebug();
+}
+
+function frame(now) {
+  const frameTime = Math.min((now - lastTime) / 1000, 0.25);
+  lastTime = now;
+  accumulator += frameTime;
+
+  debug.frames++;
+  debug.fpsTime += frameTime;
+  if (debug.fpsTime >= 0.5) {
+    debug.fps = debug.frames / debug.fpsTime;
+    debug.frames = 0;
+    debug.fpsTime = 0;
+  }
+
+  while (accumulator >= FIXED_STEP) {
+    update(FIXED_STEP);
+    accumulator -= FIXED_STEP;
+  }
+  render();
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "F1") {
+    event.preventDefault();
+    debug.show = !debug.show;
+  }
+});
+
+requestAnimationFrame(frame);
