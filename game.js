@@ -72,6 +72,9 @@ const fragileTiles = [
   { x: 520, y: 610, w: 80, h: 10, countdown: null, collapsed: false },
   { x: 610, y: 610, w: 80, h: 10, countdown: null, collapsed: false }
 ];
+const sporeClouds = [
+  { x: 680, y: 330, r: 70, speed: 24, phase: 0, pattern: "horizontal", disrupted: false }
+];
 
 function propagateNetwork() {
   const c1 = commutators[0];
@@ -202,6 +205,23 @@ function drawRotorAndElevator() {
   ctx.fillText(`ROTOR ${Math.round(rotor.percent * 100)}%`, rotor.x, rotor.y + rotor.r + 28);
 }
 
+function drawSporeClouds() {
+  for (const cloud of sporeClouds) {
+    ctx.save();
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "#b9d79b";
+    for (let i = 0; i < 28; i++) {
+      const a = i * 2.399 + cloud.phase;
+      const d = (i % 7) / 7 * cloud.r;
+      ctx.fillStyle = i % 3 === 0 ? "rgba(196, 244, 173, 0.55)" : "rgba(128, 178, 125, 0.24)";
+      ctx.beginPath();
+      ctx.arc(cloud.x + Math.cos(a) * d, cloud.y + Math.sin(a) * d * 0.7, 3 + i % 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
 function drawFragileTiles() {
   for (const tile of fragileTiles) {
     if (tile.collapsed) continue;
@@ -328,6 +348,14 @@ function update(dt) {
       if (tile.countdown === 0) tile.collapsed = true;
     }
   }
+  for (const cloud of sporeClouds) {
+    cloud.phase += dt * cloud.speed / 180;
+    cloud.x = 680 + Math.cos(cloud.phase) * 180;
+    cloud.y = 330 + Math.sin(cloud.phase * 2) * 35;
+  }
+  for (const edge of network.edges) {
+    edge.disrupted = sporeClouds.some(c => Math.hypot(c.x - 300, c.y - 480) < c.r);
+  }
   if (gameState !== STATE.PLAYING) return;
 
   for (const c of commutators) {
@@ -418,6 +446,7 @@ function render() {
     drawWires();
     drawRotorAndElevator();
     drawFragileTiles();
+    drawSporeClouds();
     drawPlayer();
     ctx.fillStyle = "#dff9ec";
     ctx.font = "18px Consolas";
