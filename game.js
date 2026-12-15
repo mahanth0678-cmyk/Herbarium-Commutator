@@ -19,6 +19,44 @@ let lastTime = performance.now();
 let accumulator = 0;
 const FIXED_STEP = 1 / 120;
 const debug = { show: true, fps: 0, frames: 0, fpsTime: 0 };
+const input = {
+  keys: new Set(),
+  pressed: new Set(),
+  released: new Set(),
+  mouse: { x: 0, y: 0, down: false, pressed: false, released: false }
+};
+
+function isKey(code) { return input.keys.has(code); }
+function wasPressed(code) { return input.pressed.has(code); }
+
+function endFrameInput() {
+  input.pressed.clear();
+  input.released.clear();
+  input.mouse.pressed = false;
+  input.mouse.released = false;
+}
+
+canvas.addEventListener("mousemove", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  input.mouse.x = (event.clientX - rect.left) * LOGICAL_WIDTH / rect.width;
+  input.mouse.y = (event.clientY - rect.top) * LOGICAL_HEIGHT / rect.height;
+});
+canvas.addEventListener("mousedown", (event) => {
+  if (event.button === 0) {
+    input.mouse.down = true;
+    input.mouse.pressed = true;
+  }
+});
+window.addEventListener("mouseup", (event) => {
+  if (event.button === 0) {
+    input.mouse.down = false;
+    input.mouse.released = true;
+  }
+});
+
+window.addEventListener("keydown", (event) => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.prevent;
+});
 
 function drawBackground() {
   const gradient = ctx.createRadialGradient(640, 260, 40, 640, 260, 760);
@@ -67,6 +105,8 @@ function drawDebug() {
   ctx.fillText(`FPS: ${debug.fps.toFixed(1)}`, 26, 38);
   ctx.fillText(`STATE: ${gameState}`, 26, 62);
   ctx.fillText("FIXED: 120 Hz", 26, 86);
+  const active = [...input.keys].concat(input.mouse.down ? ["Mouse"] : []).join(", ") || "None";
+  ctx.fillText(`INPUT: ${active.slice(0, 24)}`, 26, 110);
   ctx.restore();
 }
 
@@ -98,14 +138,22 @@ function frame(now) {
     accumulator -= FIXED_STEP;
   }
   render();
+  endFrameInput();
   requestAnimationFrame(frame);
 }
 
 window.addEventListener("keydown", (event) => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
+  if (!input.keys.has(event.code)) input.pressed.add(event.code);
+  input.keys.add(event.code);
   if (event.key === "F1") {
     event.preventDefault();
     debug.show = !debug.show;
   }
+});
+window.addEventListener("keyup", (event) => {
+  input.keys.delete(event.code);
+  input.released.add(event.code);
 });
 
 requestAnimationFrame(frame);
