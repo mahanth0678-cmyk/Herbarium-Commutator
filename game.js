@@ -230,6 +230,30 @@ let sequenceProgress = new Map();
 let health = 3;
 let reactorStage = 1;
 let reactorCheckpoint = null;
+let menuMode = "main";
+let unlockedLevel = 1;
+
+const LEVEL_KEYS = ["awakening", "contaminated", "rotorOrangery", "sequenceVault", "reactor"];
+
+try {
+  unlockedLevel = Number(localStorage.getItem("herbarium-unlocked") || 1);
+} catch (error) {
+  unlockedLevel = 1;
+}
+
+function unlockNextLevel() {
+  const index = LEVEL_KEYS.indexOf(activeLevel === LEVELS.awakening ? "awakening" :
+    activeLevel === LEVELS.contaminated ? "contaminated" :
+    activeLevel === LEVELS.rotorOrangery ? "rotorOrangery" :
+    activeLevel === LEVELS.sequenceVault ? "sequenceVault" :
+    "reactor");
+  unlockedLevel = Math.max(unlockedLevel, Math.min(5, index + 2));
+  try {
+    localStorage.setItem("herbarium-unlocked", String(unlockedLevel));
+  } catch (error) {
+    // localStorage can be unavailable in privacy modes.
+  }
+}
 
 function createPlatforms(levelPlatforms) {
   return levelPlatforms.map((blueprint) => ({
@@ -515,7 +539,10 @@ function interactWithReachableDevice() {
       reactorStage += 1;
       player.requestInteract();
     } else {
-      stateMachine.enter(STATES.LEVEL_COMPLETE);
+      unlockNextLevel();
+      stateMachine.enter(
+        activeLevel === LEVELS.reactor ? STATES.VICTORY : STATES.LEVEL_COMPLETE
+      );
     }
   }
 }
@@ -918,6 +945,9 @@ const stateMachine = {
       throw new Error(`Unknown game state: ${nextState}`);
     }
     this.current = nextState;
+    if (nextState === STATES.MENU) {
+      menuMode = "main";
+    }
   },
 
   update(deltaTime) {
@@ -1263,6 +1293,51 @@ const stateMachine = {
       context.fillStyle = "#74c69d";
       context.fillText(this.current.toUpperCase(), canvas.width / 2, 340);
 
+      if (this.current === STATES.LEVEL_COMPLETE) {
+        context.fillStyle = "#82d4a5";
+        context.font = "700 54px sans-serif";
+        context.fillText("LEVEL COMPLETE", canvas.width / 2, 300);
+        context.fillStyle = "#d8e7dc";
+        context.font = "24px sans-serif";
+        context.fillText("P Continue  |  M Main Menu", canvas.width / 2, 370);
+      } else if (this.current === STATES.VICTORY) {
+        context.fillStyle = "#d4e157";
+        context.font = "700 54px sans-serif";
+        context.fillText("CONSERVATORY RESTORED", canvas.width / 2, 300);
+        context.fillStyle = "#d8e7dc";
+        context.font = "24px sans-serif";
+        context.fillText("M Main Menu", canvas.width / 2, 370);
+      }
+
+      if (this.current === STATES.MENU) {
+        context.fillStyle = "#07110d";
+        context.fillRect(340, 170, 600, 390);
+        context.fillStyle = "#d8e7dc";
+        context.font = "700 48px sans-serif";
+        context.fillText("HERBARIUM COMMUTATOR", canvas.width / 2, 245);
+        context.font = "24px sans-serif";
+        if (menuMode === "instructions") {
+          context.fillText("A/D move  |  W/Space jump", canvas.width / 2, 320);
+          context.fillText("S drop  |  E/click flip", canvas.width / 2, 360);
+          context.fillText("R restart  |  ESC pause", canvas.width / 2, 400);
+          context.fillText("I main menu", canvas.width / 2, 470);
+        } else if (menuMode === "levels") {
+          LEVEL_KEYS.forEach((key, index) => {
+            const unlocked = index + 1 <= unlockedLevel;
+            context.fillStyle = unlocked ? "#82d4a5" : "#7f8c83";
+            context.fillText(
+              `${index + 1}. ${LEVELS[key].name}${unlocked ? "" : " (LOCKED)"}`,
+              canvas.width / 2,
+              310 + index * 42
+            );
+          });
+        } else {
+          context.fillText("P Play", canvas.width / 2, 320);
+          context.fillText("I Instructions", canvas.width / 2, 370);
+          context.fillText("L Level Select", canvas.width / 2, 420);
+        }
+      }
+
       if (this.current === STATES.GAME_OVER) {
         context.fillStyle = "#d05b57";
         context.font = "700 64px sans-serif";
@@ -1323,6 +1398,22 @@ window.addEventListener("keydown", (event) => {
   if (event.code === "KeyR" && !event.repeat) {
     event.preventDefault();
     restartLevel();
+  }
+
+  if (event.code === "KeyI" && !event.repeat) {
+    menuMode = menuMode === "instructions" ? "main" : "instructions";
+  }
+
+  if (event.code === "KeyL" && !event.repeat) {
+    menuMode = "levels";
+  }
+
+  const levelNumber = Number(event.code.replace("Digit", ""));
+  if (Number.isInteger(levelNumber) && levelNumber >= 1 &&
+      levelNumber <= 5 && menuMode === "levels" &&
+      levelNumber <= unlockedLevel) {
+    loadLevel(LEVELS[LEVEL_KEYS[levelNumber - 1]]);
+    stateMachine.enter(STATES.PLAYING);
   }
 });
 
