@@ -337,6 +337,7 @@ function loadLevel(levelData) {
     throw new Error("Invalid level data");
   }
 
+  // Level objects are cloned so restart always restores every timer and state.
   activeLevel = levelData;
   platforms = createPlatforms(levelData.platforms);
   devices = levelData.devices.map((device) => ({
@@ -557,6 +558,7 @@ function recalculateCircuit() {
     return;
   }
 
+  // Breadth-first propagation starts at the source and stops at broken links.
   circuit.nodes.forEach((node) => {
     node.circuitState = node.kind === "commutator" ?
       "incomplete" : "misaligned";
@@ -688,6 +690,7 @@ function updateCrumblePlatforms(deltaTime) {
       return;
     }
 
+    // Collapse is fixed at 2 seconds; reform waits 4 seconds and avoids the player.
     if (platform.crumbleState === "crumbling") {
       platform.crumbleTimer += deltaTime;
       if (platform.crumbleTimer >= 2) {
@@ -1540,10 +1543,7 @@ const stateMachine = {
 const keyToState = {
   KeyM: STATES.MENU,
   KeyP: STATES.PLAYING,
-  Escape: STATES.PAUSED,
-  KeyC: STATES.LEVEL_COMPLETE,
-  KeyG: STATES.GAME_OVER,
-  KeyV: STATES.VICTORY
+  Escape: STATES.PAUSED
 };
 
 window.addEventListener("keydown", (event) => {
