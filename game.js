@@ -21,6 +21,31 @@ const jumpKeys = new Set(["KeyW", "Space", "ArrowUp"]);
 const dropKeys = new Set(["KeyS", "ArrowDown"]);
 
 const LEVELS = Object.freeze({
+  contaminated: Object.freeze({
+    name: "The Contaminated Glasshouse",
+    spawn: Object.freeze({ x: 90, y: 588 }),
+    platforms: Object.freeze([
+      Object.freeze({ x: 0, y: 650, width: 1280, height: 70, kind: "solid" }),
+      Object.freeze({ x: 260, y: 540, width: 220, height: 24, kind: "solid" }),
+      Object.freeze({ x: 560, y: 500, width: 120, height: 24, kind: "solid", movement: Object.freeze({ axis: "y", distance: 120, speed: 55 }) }),
+      Object.freeze({ x: 760, y: 560, width: 260, height: 18, kind: "crumble" }),
+      Object.freeze({ x: 1080, y: 480, width: 160, height: 24, kind: "solid" })
+    ]),
+    devices: Object.freeze([
+      Object.freeze({ id: "c1", x: 330, y: 500, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 }),
+      Object.freeze({ id: "c2", x: 860, y: 520, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 })
+    ]),
+    source: Object.freeze({ x: 180, y: 535, width: 40, height: 40 }),
+    wires: Object.freeze([
+      Object.freeze({ id: "source-c1", from: "source", to: "c1" }),
+      Object.freeze({ id: "c1-c2", from: "c1", to: "c2" }),
+      Object.freeze({ id: "c2-core", from: "c2", to: "core" })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ id: "spore-2", x: 650, y: 380, width: 100, height: 100, kind: "spore", path: Object.freeze({ axis: "x", distance: 140, speed: 0.8 }) })
+    ]),
+    core: Object.freeze({ x: 1180, y: 570, width: 44, height: 80, kind: "power-core" })
+  }),
   awakening: Object.freeze({
     name: "The Awakening Conservatory",
     spawn: Object.freeze({ x: 120, y: 588 }),
