@@ -233,6 +233,9 @@ let reactorCheckpoint = null;
 let effects = [];
 let screenShake = 0;
 let transitionTimer = 0;
+let audioContext = null;
+let muted = false;
+let ambientTimer = 0;
 let menuMode = "main";
 let unlockedLevel = 1;
 
@@ -242,6 +245,17 @@ try {
   unlockedLevel = Number(localStorage.getItem("herbarium-unlocked") || 1);
 } catch (error) {
   unlockedLevel = 1;
+}
+
+function updateAudio(deltaTime) {
+  ambientTimer += deltaTime;
+  if (ambientTimer >= 2.2) {
+    ambientTimer = 0;
+    playTone(110 + Math.sin(levelElapsed) * 12, 0.8, "triangle", 0.018);
+  }
+  if (core?.connected && ambientTimer > 1.1) {
+    playTone(55, 0.08, "sawtooth", 0.012);
+  }
 }
 
 function unlockNextLevel() {
@@ -298,6 +312,7 @@ function updateSporeHealth(deltaTime) {
     if (Math.hypot(playerCenterX - cloudCenterX,
                     playerCenterY - cloudCenterY) < hazard.width * 0.55) {
       damagePlayer(deltaTime * 0.8);
+      playSound("spore");
     }
   });
 }
@@ -445,6 +460,7 @@ function flipCommutator(device) {
 
   device.orientation = (device.orientation + 1) % device.orientationCount;
   device.flipTimer = device.flipDuration;
+  playSound("switch");
   spawnEffect(device.x + device.width / 2, device.y, "spark", 12);
   recalculateCircuit();
   return true;
@@ -483,6 +499,57 @@ function drawEffects() {
     context.arc(effect.x, effect.y, effect.kind === "spark" ? 3 : 5, 0, Math.PI * 2);
     context.fill();
   });
+}
+
+function ensureAudio() {
+  if (!audioContext) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioContext = new AudioContextClass();
+    }
+  }
+  if (audioContext?.state === "suspended") {
+    audioContext.resume();
+  }
+}
+
+function playTone(frequency, duration, type = "sine", volume = 0.08) {
+  if (muted) {
+    return;
+  }
+  ensureAudio();
+  if (!audioContext) {
+    return;
+  }
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+  gain.gain.setValueAtTime(volume, audioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    audioContext.currentTime + duration
+  );
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start();
+  oscillator.stop(audioContext.currentTime + duration);
+}
+
+function playSound(name) {
+  const sounds = {
+    jump: [420, 0.12, "square", 0.05],
+    switch: [620, 0.09, "sine", 0.07],
+    crumble: [110, 0.35, "sawtooth", 0.09],
+    rotor: [74, 0.18, "sawtooth", 0.035],
+    spore: [180, 0.28, "triangle", 0.045],
+    victory: [880, 0.45, "sine", 0.08],
+    failure: [95, 0.55, "square", 0.08]
+  };
+  const sound = sounds[name];
+  if (sound) {
+    playTone(...sound);
+  }
 }
 
 function recalculateCircuit() {
@@ -626,6 +693,7 @@ function updateCrumblePlatforms(deltaTime) {
       if (platform.crumbleTimer >= 2) {
         platform.crumbleState = "collapsed";
         platform.reformTimer = 0;
+        playSound("crumble");
         if (player.supportPlatform === platform) {
           player.supportPlatform = null;
         }
@@ -693,6 +761,7 @@ const player = {
   },
 
   queueJump() {
+    playSound("jump");
     this.jumpBufferTimer = PLAYER_CONSTANTS.jumpBufferTime;
   },
 
@@ -909,6 +978,7 @@ const player = {
           player.invulnerableTimer = 0.9;
           damagePlayer(1);
           screenShake = 10;
+          playSound("rotor");
         }
       });
     }
@@ -1030,6 +1100,11 @@ const stateMachine = {
       throw new Error(`Unknown game state: ${nextState}`);
     }
     this.current = nextState;
+    if (nextState === STATES.VICTORY) {
+      playSound("victory");
+    } else if (nextState === STATES.GAME_OVER) {
+      playSound("failure");
+    }
     if (nextState === STATES.MENU) {
       menuMode = "main";
     }
@@ -1047,6 +1122,7 @@ const stateMachine = {
         updateSporeDrift();
         updateSporeHealth(deltaTime);
         updateEffects(deltaTime);
+        updateAudio(deltaTime);
         break;
       case STATES.MENU:
       case STATES.PAUSED:
@@ -1321,6 +1397,7 @@ const stateMachine = {
       context.font = "700 16px sans-serif";
       context.fillText("PAUSE", canvas.width - 130, 138);
       context.fillText("RESTART", canvas.width - 42, 138);
+      context.fillText(muted ? "UNMUTE" : "MUTE", canvas.width - 205, 138);
 
       const warningTile = platforms.find((platform) =>
         platform.kind === "crumble" &&
@@ -1502,6 +1579,10 @@ window.addEventListener("keydown", (event) => {
     restartLevel();
   }
 
+  if (event.code === "KeyN" && !event.repeat) {
+    muted = !muted;
+  }
+
   if (event.code === "KeyI" && !event.repeat) {
     menuMode = menuMode === "instructions" ? "main" : "instructions";
   }
@@ -1531,7 +1612,9 @@ canvas.addEventListener("click", (event) => {
   const point = getCanvasPoint(event);
   if (point.x >= canvas.width - 220 && point.x <= canvas.width - 24 &&
       point.y >= 112 && point.y <= 152) {
-    if (point.x < canvas.width - 110) {
+    if (point.x < canvas.width - 180) {
+      muted = !muted;
+    } else if (point.x < canvas.width - 110) {
       stateMachine.enter(STATES.PAUSED);
     } else {
       restartLevel();
