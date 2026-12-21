@@ -28,6 +28,7 @@ const LEVELS = Object.freeze({
       Object.freeze({ x: 0, y: 650, width: 1280, height: 70, kind: "solid" }),
       Object.freeze({ x: 300, y: 560, width: 220, height: 24, kind: "solid" }),
       Object.freeze({ x: 620, y: 560, width: 140, height: 18, kind: "thin" }),
+      Object.freeze({ x: 760, y: 560, width: 100, height: 18, kind: "crumble" }),
       Object.freeze({
         x: 860,
         y: 560,
@@ -64,7 +65,10 @@ function createPlatforms(levelPlatforms) {
     previousY: blueprint.y,
     deltaX: 0,
     deltaY: 0,
-    movementPhase: 0
+    movementPhase: 0,
+    crumbleState: blueprint.kind === "crumble" ? "stable" : null,
+    crumbleTimer: 0,
+    reformTimer: 0
   }));
 }
 
@@ -126,6 +130,43 @@ function updatePlatforms(deltaTime) {
 
     platform.deltaX = platform.x - platform.previousX;
     platform.deltaY = platform.y - platform.previousY;
+  });
+}
+
+function updateCrumblePlatforms(deltaTime) {
+  platforms.forEach((platform) => {
+    if (platform.kind !== "crumble") {
+      return;
+    }
+
+    if (platform.crumbleState === "crumbling") {
+      platform.crumbleTimer += deltaTime;
+      if (platform.crumbleTimer >= 2) {
+        platform.crumbleState = "collapsed";
+        platform.reformTimer = 0;
+        if (player.supportPlatform === platform) {
+          player.supportPlatform = null;
+        }
+      }
+    } else if (platform.crumbleState === "collapsed") {
+      platform.reformTimer += deltaTime;
+      const playerBox = {
+        left: player.x,
+        right: player.x + PLAYER_CONSTANTS.width,
+        top: player.y,
+        bottom: player.y + PLAYER_CONSTANTS.height
+      };
+      const playerOverlaps = playerBox.right > platform.x &&
+        playerBox.left < platform.x + platform.width &&
+        playerBox.bottom > platform.y &&
+        playerBox.top < platform.y + platform.height;
+
+      if (platform.reformTimer >= 4 && !playerOverlaps) {
+        platform.crumbleState = "stable";
+        platform.crumbleTimer = 0;
+        platform.reformTimer = 0;
+      }
+    }
   });
 }
 
@@ -251,6 +292,10 @@ const player = {
     };
 
     platforms.forEach((platform) => {
+      if (platform.kind === "crumble" &&
+          platform.crumbleState === "collapsed") {
+        return;
+      }
       if (!overlapsHorizontal(playerBox, platform)) {
         return;
       }
@@ -271,6 +316,10 @@ const player = {
     this.supportPlatform = null;
 
     platforms.forEach((platform) => {
+      if (platform.kind === "crumble" &&
+          platform.crumbleState === "collapsed") {
+        return;
+      }
       const isDroppingThrough = platform.kind === "thin" &&
         this.dropThroughTimer > 0;
       if (isDroppingThrough) {
@@ -290,6 +339,11 @@ const player = {
         this.velocityY = 0;
         this.grounded = true;
         this.supportPlatform = platform;
+        if (platform.kind === "crumble" &&
+            platform.crumbleState === "stable") {
+          platform.crumbleState = "crumbling";
+          platform.crumbleTimer = 0;
+        }
       } else if (horizontallyAligned && this.velocityY < 0 &&
                  previousY >= platformBottom - 1 &&
                  this.y <= platformBottom) {
@@ -429,6 +483,7 @@ const stateMachine = {
         updateLevelObjects(deltaTime);
         updatePlatforms(deltaTime);
         player.update(deltaTime);
+        updateCrumblePlatforms(deltaTime);
         break;
       case STATES.MENU:
       case STATES.PAUSED:
@@ -448,8 +503,50 @@ const stateMachine = {
 
     if (this.current === STATES.PLAYING || this.current === STATES.PAUSED) {
       platforms.forEach((platform) => {
-        context.fillStyle = platform.kind === "thin" ? "#608c72" : "#1e3b2c";
+        if (platform.kind === "crumble" &&
+            platform.crumbleState === "collapsed") {
+          return;
+        }
+
+        const warningProgress = platform.kind === "crumble" &&
+          platform.crumbleState === "crumbling"
+          ? platform.crumbleTimer / 2
+          : 0;
+        const shake = warningProgress >= 0.66 ?
+          Math.sin(levelElapsed * 45) * 3 : 0;
+        context.save();
+        context.translate(shake, 0);
+        context.fillStyle = platform.kind === "thin" ? "#608c72" :
+          platform.kind === "crumble" ? "#9a7047" : "#1e3b2c";
         context.fillRect(platform.x, platform.y, platform.width, platform.height);
+
+        if (warningProgress > 0) {
+          context.strokeStyle = "#e6cf72";
+          context.lineWidth = 3;
+          context.beginPath();
+          context.moveTo(platform.x + 12, platform.y + 4);
+          context.lineTo(platform.x + platform.width / 2, platform.y + platform.height - 4);
+          context.lineTo(platform.x + platform.width - 12, platform.y + 4);
+          if (warningProgress >= 0.34) {
+            context.moveTo(platform.x + platform.width * 0.35, platform.y);
+            context.lineTo(platform.x + platform.width * 0.42, platform.y + platform.height);
+          }
+          if (warningProgress >= 0.67) {
+            context.moveTo(platform.x + platform.width * 0.7, platform.y);
+            context.lineTo(platform.x + platform.width * 0.62, platform.y + platform.height);
+          }
+          context.stroke();
+
+          context.fillStyle = "#fff1ad";
+          context.font = "700 16px sans-serif";
+          context.textAlign = "center";
+          context.fillText(
+            Math.max(0, Math.ceil(2 - platform.crumbleTimer)).toString(),
+            platform.x + platform.width / 2,
+            platform.y - 8
+          );
+        }
+        context.restore();
       });
       devices.forEach((device) => {
         context.fillStyle = "#d4e157";
