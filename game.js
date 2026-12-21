@@ -20,23 +20,44 @@ const heldKeys = new Set();
 const jumpKeys = new Set(["KeyW", "Space", "ArrowUp"]);
 const dropKeys = new Set(["KeyS", "ArrowDown"]);
 
-const PLATFORM_BLUEPRINTS = Object.freeze([
-  { x: 0, y: 650, width: 1280, height: 70, kind: "solid" },
-  { x: 300, y: 560, width: 220, height: 24, kind: "solid" },
-  { x: 620, y: 560, width: 140, height: 18, kind: "thin" },
-  {
-    x: 860,
-    y: 560,
-    width: 160,
-    height: 24,
-    kind: "solid",
-    movement: { axis: "x", distance: 180, speed: 70 }
-  }
-]);
+const LEVELS = Object.freeze({
+  foundation: Object.freeze({
+    name: "Foundation Test Chamber",
+    spawn: Object.freeze({ x: 617, y: 588 }),
+    platforms: Object.freeze([
+      Object.freeze({ x: 0, y: 650, width: 1280, height: 70, kind: "solid" }),
+      Object.freeze({ x: 300, y: 560, width: 220, height: 24, kind: "solid" }),
+      Object.freeze({ x: 620, y: 560, width: 140, height: 18, kind: "thin" }),
+      Object.freeze({
+        x: 860,
+        y: 560,
+        width: 160,
+        height: 24,
+        kind: "solid",
+        movement: Object.freeze({ axis: "x", distance: 180, speed: 70 })
+      })
+    ]),
+    devices: Object.freeze([
+      Object.freeze({ id: "test-switch", x: 410, y: 520, width: 32, height: 40, kind: "commutator" })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ id: "test-rotor", x: 1060, y: 500, width: 54, height: 54, kind: "rotor" })
+    ]),
+    core: Object.freeze({ x: 1180, y: 570, width: 44, height: 80, kind: "power-core" })
+  })
+});
 
-function createPlatforms() {
-  return PLATFORM_BLUEPRINTS.map((blueprint) => ({
+let activeLevel = null;
+let platforms = [];
+let devices = [];
+let hazards = [];
+let core = null;
+let levelElapsed = 0;
+
+function createPlatforms(levelPlatforms) {
+  return levelPlatforms.map((blueprint) => ({
     ...blueprint,
+    movement: blueprint.movement ? { ...blueprint.movement } : undefined,
     startX: blueprint.x,
     startY: blueprint.y,
     previousX: blueprint.x,
@@ -47,7 +68,48 @@ function createPlatforms() {
   }));
 }
 
-const platforms = createPlatforms();
+function loadLevel(levelData) {
+  if (!levelData || !levelData.spawn || !Array.isArray(levelData.platforms)) {
+    throw new Error("Invalid level data");
+  }
+
+  activeLevel = levelData;
+  platforms = createPlatforms(levelData.platforms);
+  devices = levelData.devices.map((device) => ({
+    ...device,
+    phase: 0
+  }));
+  hazards = levelData.hazards.map((hazard) => ({
+    ...hazard,
+    phase: 0
+  }));
+  core = {
+    ...levelData.core,
+    phase: 0
+  };
+  levelElapsed = 0;
+
+  heldKeys.clear();
+  player.reset(levelData.spawn);
+}
+
+function restartLevel() {
+  if (!activeLevel) {
+    throw new Error("No active level to restart");
+  }
+  loadLevel(activeLevel);
+}
+
+function updateLevelObjects(deltaTime) {
+  levelElapsed += deltaTime;
+  devices.forEach((device) => {
+    device.phase += deltaTime;
+  });
+  hazards.forEach((hazard) => {
+    hazard.phase += deltaTime;
+  });
+  core.phase += deltaTime;
+}
 
 function updatePlatforms(deltaTime) {
   platforms.forEach((platform) => {
@@ -89,9 +151,9 @@ const player = {
   landTimer: 0,
   facing: 1,
 
-  reset() {
-    this.x = (canvas.width - PLAYER_CONSTANTS.width) / 2;
-    this.y = PLAYER_CONSTANTS.floorY - PLAYER_CONSTANTS.height;
+  reset(spawn = activeLevel?.spawn) {
+    this.x = spawn ? spawn.x : (canvas.width - PLAYER_CONSTANTS.width) / 2;
+    this.y = spawn ? spawn.y : PLAYER_CONSTANTS.floorY - PLAYER_CONSTANTS.height;
     this.velocityX = 0;
     this.velocityY = 0;
     this.grounded = true;
@@ -364,6 +426,7 @@ const stateMachine = {
   update(deltaTime) {
     switch (this.current) {
       case STATES.PLAYING:
+        updateLevelObjects(deltaTime);
         updatePlatforms(deltaTime);
         player.update(deltaTime);
         break;
@@ -388,6 +451,24 @@ const stateMachine = {
         context.fillStyle = platform.kind === "thin" ? "#608c72" : "#1e3b2c";
         context.fillRect(platform.x, platform.y, platform.width, platform.height);
       });
+      devices.forEach((device) => {
+        context.fillStyle = "#d4e157";
+        context.fillRect(device.x, device.y, device.width, device.height);
+      });
+      hazards.forEach((hazard) => {
+        context.fillStyle = "#d05b57";
+        context.beginPath();
+        context.arc(
+          hazard.x + hazard.width / 2,
+          hazard.y + hazard.height / 2,
+          hazard.width / 2,
+          0,
+          Math.PI * 2
+        );
+        context.fill();
+      });
+      context.fillStyle = "#74c69d";
+      context.fillRect(core.x, core.y, core.width, core.height);
       player.render();
 
       context.fillStyle = "#d8e7dc";
@@ -451,6 +532,11 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     player.requestInteract();
   }
+
+  if (event.code === "KeyR" && !event.repeat) {
+    event.preventDefault();
+    restartLevel();
+  }
 });
 
 window.addEventListener("keyup", (event) => {
@@ -469,4 +555,5 @@ function gameLoop(currentTime) {
 }
 
 canvas.focus();
+loadLevel(LEVELS.foundation);
 requestAnimationFrame(gameLoop);
