@@ -46,8 +46,14 @@ const LEVELS = Object.freeze({
         width: 32,
         height: 40,
         kind: "commutator",
-        orientations: 3
+        orientations: 3,
+        targetOrientation: 1
       })
+    ]),
+    source: Object.freeze({ x: 220, y: 535, width: 40, height: 40 }),
+    wires: Object.freeze([
+      Object.freeze({ id: "source-switch", from: "source", to: "test-switch" }),
+      Object.freeze({ id: "switch-core", from: "test-switch", to: "core" })
     ]),
     hazards: Object.freeze([
       Object.freeze({ id: "test-rotor", x: 1060, y: 500, width: 54, height: 54, kind: "rotor" })
@@ -62,6 +68,9 @@ let devices = [];
 let hazards = [];
 let core = null;
 let levelElapsed = 0;
+let circuit = null;
+let powerMeter = 0;
+let currentParticles = [];
 
 function createPlatforms(levelPlatforms) {
   return levelPlatforms.map((blueprint) => ({
@@ -103,6 +112,19 @@ function loadLevel(levelData) {
     ...levelData.core,
     phase: 0
   };
+  const sourceNode = { ...levelData.source };
+  circuit = {
+    source: sourceNode,
+    wires: levelData.wires || [],
+    nodes: new Map([
+      ["source", sourceNode],
+      ...devices.map((device) => [device.id, device]),
+      ["core", core]
+    ])
+  };
+  powerMeter = 0;
+  currentParticles = [];
+  recalculateCircuit();
   levelElapsed = 0;
 
   heldKeys.clear();
@@ -154,7 +176,79 @@ function flipCommutator(device) {
 
   device.orientation = (device.orientation + 1) % device.orientationCount;
   device.flipTimer = device.flipDuration;
+  recalculateCircuit();
   return true;
+}
+
+function recalculateCircuit() {
+  if (!circuit) {
+    return;
+  }
+
+  circuit.nodes.forEach((node) => {
+    node.circuitState = node.kind === "commutator" ?
+      "incomplete" : "misaligned";
+    node.connected = false;
+  });
+
+  const source = circuit.nodes.get("source");
+  source.circuitState = "connected";
+  source.connected = true;
+  const queue = ["source"];
+  const visited = new Set(queue);
+
+  while (queue.length > 0) {
+    const nodeId = queue.shift();
+    const outgoing = circuit.wires.filter((wire) => wire.from === nodeId);
+
+    outgoing.forEach((wire) => {
+      const target = circuit.nodes.get(wire.to);
+      if (!target || visited.has(wire.to)) {
+        return;
+      }
+
+      const sourceNode = circuit.nodes.get(nodeId);
+      const sourceAllows = sourceNode.kind !== "commutator" ||
+        sourceNode.orientation === sourceNode.targetOrientation;
+      const targetAllows = target.kind !== "commutator" ||
+        target.orientation === target.targetOrientation;
+
+      if (sourceAllows && targetAllows) {
+        target.circuitState = "connected";
+        target.connected = true;
+        visited.add(wire.to);
+        queue.push(wire.to);
+      } else {
+        target.circuitState = target.kind === "commutator" &&
+          target.orientation !== target.targetOrientation
+          ? "misaligned"
+          : "incomplete";
+      }
+    });
+  }
+
+  const coreNode = circuit.nodes.get("core");
+  powerMeter = coreNode.connected ? 100 : 0;
+  currentParticles = circuit.wires
+    .filter((wire) => {
+      const from = circuit.nodes.get(wire.from);
+      const to = circuit.nodes.get(wire.to);
+      return from?.connected && to?.connected;
+    })
+    .map((wire) => ({
+      wire,
+      progress: 0,
+      speed: 0.45
+    }));
+}
+
+function updateCircuit(deltaTime) {
+  currentParticles.forEach((particle) => {
+    particle.progress = (particle.progress + particle.speed * deltaTime) % 1;
+  });
+  const targetPower = core.connected ? 100 : 0;
+  powerMeter += (targetPower - powerMeter) *
+    Math.min(1, deltaTime * 5);
 }
 
 function interactWithReachableDevice() {
@@ -545,6 +639,7 @@ const stateMachine = {
         updatePlatforms(deltaTime);
         player.update(deltaTime);
         updateCrumblePlatforms(deltaTime);
+        updateCircuit(deltaTime);
         break;
       case STATES.MENU:
       case STATES.PAUSED:
@@ -563,6 +658,43 @@ const stateMachine = {
     context.fillRect(0, 0, canvas.width, canvas.height);
 
     if (this.current === STATES.PLAYING || this.current === STATES.PAUSED) {
+      circuit.wires.forEach((wire) => {
+        const from = circuit.nodes.get(wire.from);
+        const to = circuit.nodes.get(wire.to);
+        const fromPoint = {
+          x: from.x + from.width / 2,
+          y: from.y + from.height / 2
+        };
+        const toPoint = {
+          x: to.x + to.width / 2,
+          y: to.y + to.height / 2
+        };
+        const live = from.connected && to.connected;
+        context.strokeStyle = live ? "#82d4a5" :
+          from.circuitState === "misaligned" || to.circuitState === "misaligned"
+            ? "#d05b57" : "#d4e157";
+        context.lineWidth = 5;
+        context.beginPath();
+        context.moveTo(fromPoint.x, fromPoint.y);
+        context.lineTo(toPoint.x, toPoint.y);
+        context.stroke();
+      });
+
+      currentParticles.forEach((particle) => {
+        const from = circuit.nodes.get(particle.wire.from);
+        const to = circuit.nodes.get(particle.wire.to);
+        const x = from.x + from.width / 2 +
+          (to.x + to.width / 2 - from.x - from.width / 2) *
+          particle.progress;
+        const y = from.y + from.height / 2 +
+          (to.y + to.height / 2 - from.y - from.height / 2) *
+          particle.progress;
+        context.fillStyle = "#d8f3dc";
+        context.beginPath();
+        context.arc(x, y, 5, 0, Math.PI * 2);
+        context.fill();
+      });
+
       platforms.forEach((platform) => {
         if (platform.kind === "crumble" &&
             platform.crumbleState === "collapsed") {
@@ -629,7 +761,9 @@ const stateMachine = {
         context.scale(flipScale, 1);
         context.rotate(angle);
 
-        context.strokeStyle = "#8fcf96";
+        context.strokeStyle = device.circuitState === "connected" ?
+          "#82d4a5" :
+          device.circuitState === "misaligned" ? "#d05b57" : "#d4e157";
         context.lineWidth = 4;
         context.beginPath();
         context.moveTo(0, 12);
@@ -645,6 +779,14 @@ const stateMachine = {
         context.fill();
         context.restore();
       });
+      context.fillStyle = circuit.nodes.get("source").connected ?
+        "#82d4a5" : "#d4e157";
+      context.fillRect(
+        circuit.nodes.get("source").x,
+        circuit.nodes.get("source").y,
+        circuit.nodes.get("source").width,
+        circuit.nodes.get("source").height
+      );
       hazards.forEach((hazard) => {
         context.fillStyle = "#d05b57";
         context.beginPath();
@@ -657,9 +799,20 @@ const stateMachine = {
         );
         context.fill();
       });
-      context.fillStyle = "#74c69d";
+      context.fillStyle = core.connected ? "#82d4a5" : "#d4e157";
       context.fillRect(core.x, core.y, core.width, core.height);
       player.render();
+
+      context.fillStyle = "#07110d";
+      context.fillRect(24, 62, 240, 42);
+      context.fillStyle = "#d8e7dc";
+      context.font = "700 18px sans-serif";
+      context.textAlign = "left";
+      context.fillText(`POWER ${Math.round(powerMeter)}%`, 38, 90);
+      context.fillStyle = "#1e3b2c";
+      context.fillRect(150, 76, 100, 10);
+      context.fillStyle = powerMeter === 100 ? "#82d4a5" : "#d4e157";
+      context.fillRect(150, 76, powerMeter, 10);
 
       const reachableDevice = getReachableDevice();
       if (reachableDevice) {
