@@ -47,7 +47,9 @@ const LEVELS = Object.freeze({
         height: 40,
         kind: "commutator",
         orientations: 3,
-        targetOrientation: 1
+        targetOrientation: 1,
+        sequenceGroup: "foundation",
+        sequenceOrder: 1
       })
     ]),
     source: Object.freeze({ x: 220, y: 535, width: 40, height: 40 }),
@@ -71,6 +73,7 @@ let levelElapsed = 0;
 let circuit = null;
 let powerMeter = 0;
 let currentParticles = [];
+let sequenceProgress = new Map();
 
 function createPlatforms(levelPlatforms) {
   return levelPlatforms.map((blueprint) => ({
@@ -124,6 +127,12 @@ function loadLevel(levelData) {
   };
   powerMeter = 0;
   currentParticles = [];
+  sequenceProgress = new Map();
+  devices.forEach((device) => {
+    if (device.sequenceGroup) {
+      sequenceProgress.set(device.sequenceGroup, 0);
+    }
+  });
   recalculateCircuit();
   levelElapsed = 0;
 
@@ -172,6 +181,22 @@ function flipCommutator(device) {
 
   if (device.orientationCount < 2 || device.orientationCount > 4) {
     throw new Error("Commutator orientation count must be between 2 and 4");
+  }
+
+  if (device.sequenceGroup) {
+    const nextOrder = sequenceProgress.get(device.sequenceGroup) + 1;
+    if (device.sequenceOrder !== nextOrder) {
+      devices.forEach((groupDevice) => {
+        if (groupDevice.sequenceGroup === device.sequenceGroup) {
+          groupDevice.orientation = 0;
+          groupDevice.flipTimer = groupDevice.flipDuration;
+        }
+      });
+      sequenceProgress.set(device.sequenceGroup, 0);
+      recalculateCircuit();
+      return false;
+    }
+    sequenceProgress.set(device.sequenceGroup, nextOrder);
   }
 
   device.orientation = (device.orientation + 1) % device.orientationCount;
@@ -740,6 +765,17 @@ const stateMachine = {
           );
         }
         context.restore();
+
+        if (device.sequenceOrder) {
+          context.fillStyle = "#d8e7dc";
+          context.font = "700 16px sans-serif";
+          context.textAlign = "center";
+          context.fillText(
+            device.sequenceOrder.toString(),
+            device.x + device.width / 2,
+            device.y - 10
+          );
+        }
       });
       devices.forEach((device) => {
         if (device.kind !== "commutator") {
