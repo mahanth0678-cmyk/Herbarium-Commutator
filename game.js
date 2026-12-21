@@ -84,6 +84,10 @@ const player = {
   coyoteTimer: PLAYER_CONSTANTS.coyoteTime,
   jumpBufferTimer: 0,
   dropThroughTimer: 0,
+  animationTime: 0,
+  interactTimer: 0,
+  landTimer: 0,
+  facing: 1,
 
   reset() {
     this.x = (canvas.width - PLAYER_CONSTANTS.width) / 2;
@@ -95,6 +99,10 @@ const player = {
     this.coyoteTimer = PLAYER_CONSTANTS.coyoteTime;
     this.jumpBufferTimer = 0;
     this.dropThroughTimer = 0;
+    this.animationTime = 0;
+    this.interactTimer = 0;
+    this.landTimer = 0;
+    this.facing = 1;
   },
 
   queueJump() {
@@ -105,7 +113,16 @@ const player = {
     this.dropThroughTimer = 0.12;
   },
 
+  requestInteract() {
+    this.interactTimer = 0.35;
+  },
+
   update(deltaTime) {
+    const wasGrounded = this.grounded;
+    this.animationTime += deltaTime;
+    this.interactTimer = Math.max(0, this.interactTimer - deltaTime);
+    this.landTimer = Math.max(0, this.landTimer - deltaTime);
+
     if (this.supportPlatform) {
       this.x += this.supportPlatform.deltaX;
       this.y += this.supportPlatform.deltaY;
@@ -221,12 +238,107 @@ const player = {
 
     if (this.y > canvas.height + PLAYER_CONSTANTS.height) {
       this.reset();
+    } else if (!wasGrounded && this.grounded) {
+      this.landTimer = 0.18;
     }
   },
 
   render() {
+    const runCycle = Math.sin(this.animationTime * 12);
+    const idleCycle = Math.sin(this.animationTime * 2.2);
+    const moving = Math.abs(this.velocityX) > 20;
+    const action = this.interactTimer > 0 ? "interact" :
+      !this.grounded ? "jump" :
+      this.landTimer > 0 ? "land" :
+      moving ? "run" : "idle";
+
+    if (Math.abs(this.velocityX) > 20) {
+      this.facing = Math.sign(this.velocityX);
+    }
+
+    context.save();
+    context.translate(
+      this.x + PLAYER_CONSTANTS.width / 2,
+      this.y + PLAYER_CONSTANTS.height / 2
+    );
+    context.scale(this.facing, 1);
+
+    const bodyBob = action === "idle" ? idleCycle * 1.5 :
+      action === "run" ? Math.abs(runCycle) * 2 : 0;
+    const squat = action === "land" ? 5 : 0;
+    const jumpTuck = action === "jump" ? 4 : 0;
+    const armReach = action === "interact" ?
+      Math.sin((this.interactTimer / 0.35) * Math.PI) * 10 : 0;
+
+    context.translate(0, bodyBob + squat);
+
+    context.strokeStyle = "#183a2b";
+    context.lineWidth = 7;
+    context.lineCap = "round";
+
+    context.beginPath();
+    if (action === "run") {
+      context.moveTo(-8, 15);
+      context.lineTo(-11 + runCycle * 7, 26);
+      context.lineTo(-16 + runCycle * 9, 31);
+      context.moveTo(8, 15);
+      context.lineTo(11 - runCycle * 7, 26);
+      context.lineTo(16 - runCycle * 9, 31);
+    } else if (action === "jump") {
+      context.moveTo(-7, 15);
+      context.lineTo(-13 - jumpTuck, 25);
+      context.lineTo(-18 - jumpTuck, 23);
+      context.moveTo(7, 15);
+      context.lineTo(13 + jumpTuck, 25);
+      context.lineTo(18 + jumpTuck, 23);
+    } else {
+      context.moveTo(-8, 15);
+      context.lineTo(-8, 29);
+      context.moveTo(8, 15);
+      context.lineTo(8, 29);
+    }
+    context.stroke();
+
+    context.fillStyle = "#315f49";
+    context.beginPath();
+    context.roundRect(-15, -8, 30, 27, 8);
+    context.fill();
+
     context.fillStyle = "#82d4a5";
-    context.fillRect(this.x, this.y, PLAYER_CONSTANTS.width, PLAYER_CONSTANTS.height);
+    context.beginPath();
+    context.roundRect(-11, -5, 22, 20, 6);
+    context.fill();
+
+    context.fillStyle = "#e3c69a";
+    context.beginPath();
+    context.arc(0, -18, 11, 0, Math.PI * 2);
+    context.fill();
+
+    context.fillStyle = "#244b39";
+    context.beginPath();
+    context.arc(0, -21, 12, Math.PI, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "#315f49";
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(-12, -2);
+    context.lineTo(-19, 9 + (action === "run" ? runCycle * 5 : 0));
+    context.moveTo(12, -2);
+    context.lineTo(19 + armReach, 8 - armReach * 0.35);
+    context.stroke();
+
+    context.fillStyle = "#82d4a5";
+    context.beginPath();
+    context.ellipse(0, -32, 5, 10, -0.25, 0, Math.PI * 2);
+    context.fill();
+
+    context.fillStyle = "#d4e157";
+    context.beginPath();
+    context.arc(19 + armReach, 8 - armReach * 0.35, 3, 0, Math.PI * 2);
+    context.fill();
+
+    context.restore();
   }
 };
 
@@ -333,6 +445,11 @@ window.addEventListener("keydown", (event) => {
   if (dropKeys.has(event.code) && !event.repeat) {
     event.preventDefault();
     player.requestDropThrough();
+  }
+
+  if (event.code === "KeyE" && !event.repeat) {
+    event.preventDefault();
+    player.requestInteract();
   }
 });
 
