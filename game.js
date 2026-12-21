@@ -230,6 +230,9 @@ let sequenceProgress = new Map();
 let health = 3;
 let reactorStage = 1;
 let reactorCheckpoint = null;
+let effects = [];
+let screenShake = 0;
+let transitionTimer = 0;
 let menuMode = "main";
 let unlockedLevel = 1;
 
@@ -356,6 +359,9 @@ function loadLevel(levelData) {
   health = 3;
   reactorStage = 1;
   reactorCheckpoint = null;
+  effects = [];
+  screenShake = 0;
+  transitionTimer = 0.35;
   devices.forEach((device) => {
     if (device.sequenceGroup) {
       sequenceProgress.set(device.sequenceGroup, 0);
@@ -439,8 +445,44 @@ function flipCommutator(device) {
 
   device.orientation = (device.orientation + 1) % device.orientationCount;
   device.flipTimer = device.flipDuration;
+  spawnEffect(device.x + device.width / 2, device.y, "spark", 12);
   recalculateCircuit();
   return true;
+}
+
+function spawnEffect(x, y, kind, count) {
+  for (let i = 0; i < count; i += 1) {
+    const angle = Math.PI * 2 * i / count;
+    effects.push({
+      x,
+      y,
+      kind,
+      vx: Math.cos(angle) * (40 + Math.random() * 80),
+      vy: Math.sin(angle) * (40 + Math.random() * 80),
+      life: 0.5 + Math.random() * 0.35
+    });
+  }
+}
+
+function updateEffects(deltaTime) {
+  screenShake = Math.max(0, screenShake - deltaTime * 18);
+  transitionTimer = Math.max(0, transitionTimer - deltaTime);
+  effects.forEach((effect) => {
+    effect.life -= deltaTime;
+    effect.x += effect.vx * deltaTime;
+    effect.y += effect.vy * deltaTime;
+    effect.vy += deltaTime * 120;
+  });
+  effects = effects.filter((effect) => effect.life > 0);
+}
+
+function drawEffects() {
+  effects.forEach((effect) => {
+    context.fillStyle = effect.kind === "spark" ? "#d4e157" : "#82d4a5";
+    context.beginPath();
+    context.arc(effect.x, effect.y, effect.kind === "spark" ? 3 : 5, 0, Math.PI * 2);
+    context.fill();
+  });
 }
 
 function recalculateCircuit() {
@@ -866,6 +908,7 @@ const player = {
           player.velocityY = -360;
           player.invulnerableTimer = 0.9;
           damagePlayer(1);
+          screenShake = 10;
         }
       });
     }
@@ -1003,6 +1046,7 @@ const stateMachine = {
         updateRotorCollisions();
         updateSporeDrift();
         updateSporeHealth(deltaTime);
+        updateEffects(deltaTime);
         break;
       case STATES.MENU:
       case STATES.PAUSED:
@@ -1019,6 +1063,11 @@ const stateMachine = {
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = "#07110d";
     context.fillRect(0, 0, canvas.width, canvas.height);
+    context.save();
+    context.translate(
+      Math.sin(levelElapsed * 47) * screenShake,
+      Math.cos(levelElapsed * 43) * screenShake
+    );
 
     if (this.current === STATES.PLAYING || this.current === STATES.PAUSED) {
       drawEnvironment();
@@ -1105,16 +1154,6 @@ const stateMachine = {
         }
         context.restore();
 
-        if (device.sequenceOrder) {
-          context.fillStyle = "#d8e7dc";
-          context.font = "700 16px sans-serif";
-          context.textAlign = "center";
-          context.fillText(
-            device.sequenceOrder.toString(),
-            device.x + device.width / 2,
-            device.y - 10
-          );
-        }
       });
       devices.forEach((device) => {
         if (device.kind !== "commutator") {
@@ -1153,6 +1192,17 @@ const stateMachine = {
         context.ellipse(-8, 5, 10, 5, 0.6, 0, Math.PI * 2);
         context.fill();
         context.restore();
+
+        if (device.sequenceOrder) {
+          context.fillStyle = "#d8e7dc";
+          context.font = "700 16px sans-serif";
+          context.textAlign = "center";
+          context.fillText(
+            device.sequenceOrder.toString(),
+            device.x + device.width / 2,
+            device.y - 10
+          );
+        }
       });
       context.fillStyle = circuit.nodes.get("source").connected ?
         "#82d4a5" : "#d4e157";
@@ -1212,8 +1262,11 @@ const stateMachine = {
         }
       });
       context.fillStyle = core.connected ? "#82d4a5" : "#d4e157";
+      context.globalAlpha = 0.65 + Math.sin(levelElapsed * 3) * 0.25;
       context.fillRect(core.x, core.y, core.width, core.height);
+      context.globalAlpha = 1;
       player.render();
+      drawEffects();
 
       const nearSpore = hazards.some((hazard) =>
         hazard.kind === "spore" &&
@@ -1397,6 +1450,12 @@ const stateMachine = {
         canvas.width / 2,
         410
       );
+    }
+    context.restore();
+
+    if (transitionTimer > 0) {
+      context.fillStyle = `rgba(7,17,13,${transitionTimer / 0.35})`;
+      context.fillRect(0, 0, canvas.width, canvas.height);
     }
   }
 };
