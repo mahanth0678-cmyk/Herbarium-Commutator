@@ -1173,6 +1173,43 @@ const stateMachine = {
       context.font = "700 18px sans-serif";
       context.fillText(`HEALTH ${health}`, 24, 130);
 
+      context.fillStyle = "#d8e7dc";
+      context.font = "700 18px sans-serif";
+      context.textAlign = "right";
+      context.fillText(activeLevel.name, canvas.width - 24, 40);
+      context.fillText(
+        `TIME ${Math.floor(levelElapsed / 60).toString().padStart(2, "0")}:` +
+          Math.floor(levelElapsed % 60).toString().padStart(2, "0"),
+        canvas.width - 24,
+        68
+      );
+      context.fillText(
+        core.connected ? "CIRCUIT LIVE" : "CIRCUIT INCOMPLETE",
+        canvas.width - 24,
+        96
+      );
+
+      context.fillStyle = "#07110d";
+      context.fillRect(canvas.width - 220, 112, 196, 40);
+      context.fillStyle = "#d8e7dc";
+      context.font = "700 16px sans-serif";
+      context.fillText("PAUSE", canvas.width - 130, 138);
+      context.fillText("RESTART", canvas.width - 42, 138);
+
+      const warningTile = platforms.find((platform) =>
+        platform.kind === "crumble" &&
+        platform.crumbleState === "crumbling"
+      );
+      if (warningTile) {
+        context.fillStyle = "#e6cf72";
+        context.textAlign = "center";
+        context.fillText(
+          "TILE COLLAPSE",
+          canvas.width / 2,
+          110
+        );
+      }
+
       if (activeLevel?.stages) {
         context.fillStyle = "#d8e7dc";
         context.fillText(
@@ -1299,6 +1336,15 @@ canvas.addEventListener("click", (event) => {
   }
 
   const point = getCanvasPoint(event);
+  if (point.x >= canvas.width - 220 && point.x <= canvas.width - 24 &&
+      point.y >= 112 && point.y <= 152) {
+    if (point.x < canvas.width - 110) {
+      stateMachine.enter(STATES.PAUSED);
+    } else {
+      restartLevel();
+    }
+    return;
+  }
   const clickedDevice = devices.find((device) =>
     point.x >= device.x &&
     point.x <= device.x + device.width &&
