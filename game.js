@@ -21,6 +21,36 @@ const jumpKeys = new Set(["KeyW", "Space", "ArrowUp"]);
 const dropKeys = new Set(["KeyS", "ArrowDown"]);
 
 const LEVELS = Object.freeze({
+  awakening: Object.freeze({
+    name: "The Awakening Conservatory",
+    spawn: Object.freeze({ x: 120, y: 588 }),
+    tutorial: Object.freeze([
+      "A/D or arrows to move",
+      "W/Space to jump",
+      "E or click to flip a commutator"
+    ]),
+    platforms: Object.freeze([
+      Object.freeze({ x: 0, y: 650, width: 1280, height: 70, kind: "solid" }),
+      Object.freeze({ x: 370, y: 560, width: 460, height: 24, kind: "solid" }),
+      Object.freeze({ x: 900, y: 560, width: 120, height: 18, kind: "crumble" })
+    ]),
+    devices: Object.freeze([
+      Object.freeze({ id: "a1", x: 410, y: 520, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 }),
+      Object.freeze({ id: "a2", x: 560, y: 520, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 }),
+      Object.freeze({ id: "a3", x: 710, y: 520, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 })
+    ]),
+    source: Object.freeze({ x: 260, y: 535, width: 40, height: 40 }),
+    wires: Object.freeze([
+      Object.freeze({ id: "source-a1", from: "source", to: "a1" }),
+      Object.freeze({ id: "a1-a2", from: "a1", to: "a2" }),
+      Object.freeze({ id: "a2-a3", from: "a2", to: "a3" }),
+      Object.freeze({ id: "a3-core", from: "a3", to: "core" })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ id: "slow-rotor", x: 1060, y: 500, width: 54, height: 54, kind: "rotor", powered: false, speed: 1.1 })
+    ]),
+    core: Object.freeze({ x: 1180, y: 570, width: 44, height: 80, kind: "power-core" })
+  }),
   foundation: Object.freeze({
     name: "Foundation Test Chamber",
     spawn: Object.freeze({ x: 617, y: 588 }),
@@ -1045,6 +1075,17 @@ const stateMachine = {
       context.font = "24px sans-serif";
       context.textAlign = "left";
       context.fillText(this.current.toUpperCase(), 24, 44);
+
+      if (activeLevel?.tutorial && levelElapsed < 8) {
+        context.fillStyle = "#07110d";
+        context.fillRect(400, 120, 480, 90);
+        context.fillStyle = "#d8e7dc";
+        context.font = "700 18px sans-serif";
+        context.textAlign = "center";
+        activeLevel.tutorial.forEach((message, index) => {
+          context.fillText(message, 640, 150 + index * 24);
+        });
+      }
     } else {
       context.fillStyle = "#d8e7dc";
       context.font = "700 56px sans-serif";
@@ -1152,5 +1193,5 @@ function gameLoop(currentTime) {
 }
 
 canvas.focus();
-loadLevel(LEVELS.foundation);
+loadLevel(LEVELS.awakening);
 requestAnimationFrame(gameLoop);
