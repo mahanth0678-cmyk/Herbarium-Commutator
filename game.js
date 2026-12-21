@@ -92,6 +92,7 @@ let circuit = null;
 let powerMeter = 0;
 let currentParticles = [];
 let sequenceProgress = new Map();
+let health = 3;
 
 function createPlatforms(levelPlatforms) {
   return levelPlatforms.map((blueprint) => ({
@@ -108,6 +109,33 @@ function createPlatforms(levelPlatforms) {
     crumbleTimer: 0,
     reformTimer: 0
   }));
+}
+
+function damagePlayer(amount) {
+  if (player.invulnerableTimer > 0) {
+    return;
+  }
+  health = Math.max(0, health - amount);
+  player.invulnerableTimer = 0.9;
+  if (health <= 0) {
+    stateMachine.enter(STATES.GAME_OVER);
+  }
+}
+
+function updateSporeHealth(deltaTime) {
+  hazards.forEach((hazard) => {
+    if (hazard.kind !== "spore") {
+      return;
+    }
+    const playerCenterX = player.x + PLAYER_CONSTANTS.width / 2;
+    const playerCenterY = player.y + PLAYER_CONSTANTS.height / 2;
+    const cloudCenterX = hazard.x + hazard.width / 2;
+    const cloudCenterY = hazard.y + hazard.height / 2;
+    if (Math.hypot(playerCenterX - cloudCenterX,
+                    playerCenterY - cloudCenterY) < hazard.width * 0.55) {
+      damagePlayer(deltaTime * 0.8);
+    }
+  });
 }
 
 function updateSporeDrift() {
@@ -163,6 +191,7 @@ function loadLevel(levelData) {
   powerMeter = 0;
   currentParticles = [];
   sequenceProgress = new Map();
+  health = 3;
   devices.forEach((device) => {
     if (device.sequenceGroup) {
       sequenceProgress.set(device.sequenceGroup, 0);
@@ -328,6 +357,15 @@ function interactWithReachableDevice() {
   const device = getReachableDevice();
   if (flipCommutator(device)) {
     player.requestInteract();
+    return;
+  }
+
+  const coreDistance = Math.hypot(
+    player.x + PLAYER_CONSTANTS.width / 2 - core.x - core.width / 2,
+    player.y + PLAYER_CONSTANTS.height / 2 - core.y - core.height / 2
+  );
+  if (coreDistance <= 110 && powerMeter >= 100 && core.connected) {
+    stateMachine.enter(STATES.LEVEL_COMPLETE);
   }
 }
 
@@ -580,7 +618,7 @@ const player = {
     });
 
     if (this.y > canvas.height + PLAYER_CONSTANTS.height) {
-      this.reset();
+      stateMachine.enter(STATES.GAME_OVER);
     } else if (!wasGrounded && this.grounded) {
       this.landTimer = 0.18;
     }
@@ -607,6 +645,7 @@ const player = {
           player.velocityX = playerCenterX < centerX ? -520 : 520;
           player.velocityY = -360;
           player.invulnerableTimer = 0.9;
+          damagePlayer(1);
         }
       });
     }
@@ -740,6 +779,7 @@ const stateMachine = {
         updateCircuit(deltaTime);
         updateRotorCollisions();
         updateSporeDrift();
+        updateSporeHealth(deltaTime);
         break;
       case STATES.MENU:
       case STATES.PAUSED:
@@ -978,6 +1018,10 @@ const stateMachine = {
       context.fillStyle = powerMeter === 100 ? "#82d4a5" : "#d4e157";
       context.fillRect(150, 76, powerMeter, 10);
 
+      context.fillStyle = "#d8e7dc";
+      context.font = "700 18px sans-serif";
+      context.fillText(`HEALTH ${health}`, 24, 130);
+
       const reachableDevice = getReachableDevice();
       if (reachableDevice) {
         context.fillStyle = "#07110d";
@@ -1010,6 +1054,15 @@ const stateMachine = {
       context.font = "28px sans-serif";
       context.fillStyle = "#74c69d";
       context.fillText(this.current.toUpperCase(), canvas.width / 2, 340);
+
+      if (this.current === STATES.GAME_OVER) {
+        context.fillStyle = "#d05b57";
+        context.font = "700 64px sans-serif";
+        context.fillText("SYSTEM FAILURE", canvas.width / 2, 300);
+        context.fillStyle = "#d8e7dc";
+        context.font = "24px sans-serif";
+        context.fillText("R Restart  |  M Main Menu", canvas.width / 2, 370);
+      }
 
       context.font = "20px sans-serif";
       context.fillStyle = "#a5b7aa";
