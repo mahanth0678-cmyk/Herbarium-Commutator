@@ -1604,6 +1604,18 @@ window.addEventListener("keyup", (event) => {
   heldKeys.delete(event.code);
 });
 
+function clearHeldKeys() {
+  heldKeys.clear();
+}
+
+window.addEventListener("blur", clearHeldKeys);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearHeldKeys();
+    stateMachine.enter(STATES.PAUSED);
+  }
+});
+
 canvas.addEventListener("click", (event) => {
   if (stateMachine.current !== STATES.PLAYING) {
     return;
