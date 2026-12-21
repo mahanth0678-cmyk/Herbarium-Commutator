@@ -36,6 +36,15 @@ const LEVELS = Object.freeze({
         height: 24,
         kind: "solid",
         movement: Object.freeze({ axis: "x", distance: 180, speed: 70 })
+      }),
+      Object.freeze({
+        id: "test-spore",
+        x: 760,
+        y: 430,
+        width: 90,
+        height: 90,
+        kind: "spore",
+        path: Object.freeze({ axis: "x", distance: 100, speed: 1.2 })
       })
     ]),
     devices: Object.freeze([
@@ -101,6 +110,21 @@ function createPlatforms(levelPlatforms) {
   }));
 }
 
+function updateSporeDrift() {
+  hazards.forEach((hazard) => {
+    if (hazard.kind !== "spore") {
+      return;
+    }
+    devices.forEach((device) => {
+      const overlaps = hazard.x < device.x + device.width &&
+        hazard.x + hazard.width > device.x &&
+        hazard.y < device.y + device.height &&
+        hazard.y + hazard.height > device.y;
+      device.disabled = overlaps;
+    });
+  });
+}
+
 function loadLevel(levelData) {
   if (!levelData || !levelData.spawn || !Array.isArray(levelData.platforms)) {
     throw new Error("Invalid level data");
@@ -118,7 +142,9 @@ function loadLevel(levelData) {
   }));
   hazards = levelData.hazards.map((hazard) => ({
     ...hazard,
-    phase: 0
+    phase: 0,
+    startX: hazard.x,
+    startY: hazard.y
   }));
   core = {
     ...levelData.core,
@@ -164,6 +190,12 @@ function updateLevelObjects(deltaTime) {
   });
   hazards.forEach((hazard) => {
     hazard.phase += deltaTime;
+    if (hazard.kind === "spore" && hazard.path) {
+      const offset = Math.sin(hazard.phase * hazard.path.speed) *
+        hazard.path.distance;
+      hazard.x = hazard.startX + (hazard.path.axis === "x" ? offset : 0);
+      hazard.y = hazard.startY + (hazard.path.axis === "y" ? offset : 0);
+    }
     if (hazard.kind === "rotor" && (!hazard.powered || hazard.connected)) {
       hazard.angle = (hazard.angle || 0) + hazard.speed * deltaTime;
     }
@@ -707,6 +739,7 @@ const stateMachine = {
         updateCrumblePlatforms(deltaTime);
         updateCircuit(deltaTime);
         updateRotorCollisions();
+        updateSporeDrift();
         break;
       case STATES.MENU:
       case STATES.PAUSED:
@@ -866,7 +899,31 @@ const stateMachine = {
         circuit.nodes.get("source").height
       );
       hazards.forEach((hazard) => {
-        if (hazard.kind === "rotor") {
+        if (hazard.kind === "spore") {
+          context.fillStyle = "rgba(143, 120, 184, 0.55)";
+          context.beginPath();
+          context.arc(
+            hazard.x + hazard.width / 2,
+            hazard.y + hazard.height / 2,
+            hazard.width / 2,
+            0,
+            Math.PI * 2
+          );
+          context.fill();
+          context.fillStyle = "#d9c9ef";
+          for (let i = 0; i < 6; i += 1) {
+            const angle = i * Math.PI / 3 + hazard.phase;
+            context.beginPath();
+            context.arc(
+              hazard.x + hazard.width / 2 + Math.cos(angle) * 25,
+              hazard.y + hazard.height / 2 + Math.sin(angle) * 25,
+              5,
+              0,
+              Math.PI * 2
+            );
+            context.fill();
+          }
+        } else if (hazard.kind === "rotor") {
           context.save();
           context.translate(
             hazard.x + hazard.width / 2,
@@ -893,6 +950,22 @@ const stateMachine = {
       context.fillStyle = core.connected ? "#82d4a5" : "#d4e157";
       context.fillRect(core.x, core.y, core.width, core.height);
       player.render();
+
+      const nearSpore = hazards.some((hazard) =>
+        hazard.kind === "spore" &&
+        Math.hypot(
+          player.x + PLAYER_CONSTANTS.width / 2 -
+            hazard.x - hazard.width / 2,
+          player.y + PLAYER_CONSTANTS.height / 2 -
+            hazard.y - hazard.height / 2
+        ) < 170
+      );
+      if (nearSpore) {
+        context.fillStyle = "#d9c9ef";
+        context.font = "700 18px sans-serif";
+        context.textAlign = "center";
+        context.fillText("SPORE CLOUD NEAR", canvas.width / 2, 80);
+      }
 
       context.fillStyle = "#07110d";
       context.fillRect(24, 62, 240, 42);
