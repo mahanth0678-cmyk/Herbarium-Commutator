@@ -21,6 +21,31 @@ const jumpKeys = new Set(["KeyW", "Space", "ArrowUp"]);
 const dropKeys = new Set(["KeyS", "ArrowDown"]);
 
 const LEVELS = Object.freeze({
+  rotorOrangery: Object.freeze({
+    name: "The Rotor Orangery",
+    spawn: Object.freeze({ x: 90, y: 588 }),
+    platforms: Object.freeze([
+      Object.freeze({ x: 0, y: 650, width: 1280, height: 70, kind: "solid" }),
+      Object.freeze({ x: 280, y: 540, width: 220, height: 24, kind: "solid" }),
+      Object.freeze({ x: 620, y: 540, width: 180, height: 24, kind: "solid" }),
+      Object.freeze({ x: 930, y: 540, width: 220, height: 24, kind: "solid" })
+    ]),
+    devices: Object.freeze([
+      Object.freeze({ id: "r1", x: 340, y: 500, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 }),
+      Object.freeze({ id: "r2", x: 690, y: 500, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 })
+    ]),
+    source: Object.freeze({ x: 180, y: 535, width: 40, height: 40 }),
+    wires: Object.freeze([
+      Object.freeze({ id: "source-r1", from: "source", to: "r1" }),
+      Object.freeze({ id: "r1-rotor", from: "r1", to: "bridge-rotor" }),
+      Object.freeze({ id: "rotor-r2", from: "bridge-rotor", to: "r2" }),
+      Object.freeze({ id: "r2-core", from: "r2", to: "core" })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ id: "bridge-rotor", x: 760, y: 500, width: 54, height: 54, kind: "rotor", powered: true, speed: 2.4 })
+    ]),
+    core: Object.freeze({ x: 1180, y: 570, width: 44, height: 80, kind: "power-core" })
+  }),
   contaminated: Object.freeze({
     name: "The Contaminated Glasshouse",
     spawn: Object.freeze({ x: 90, y: 588 }),
@@ -240,6 +265,7 @@ function loadLevel(levelData) {
     nodes: new Map([
       ["source", sourceNode],
       ...devices.map((device) => [device.id, device]),
+      ...hazards.map((hazard) => [hazard.id, hazard]),
       ["core", core]
     ])
   };
@@ -274,6 +300,7 @@ function updateLevelObjects(deltaTime) {
   });
   hazards.forEach((hazard) => {
     hazard.phase += deltaTime;
+    hazard.connected = circuit?.nodes.get(hazard.id)?.connected || false;
     if (hazard.kind === "spore" && hazard.path) {
       const offset = Math.sin(hazard.phase * hazard.path.speed) *
         hazard.path.distance;
