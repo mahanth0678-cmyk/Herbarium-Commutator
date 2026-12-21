@@ -58,7 +58,16 @@ const LEVELS = Object.freeze({
       Object.freeze({ id: "switch-core", from: "test-switch", to: "core" })
     ]),
     hazards: Object.freeze([
-      Object.freeze({ id: "test-rotor", x: 1060, y: 500, width: 54, height: 54, kind: "rotor" })
+      Object.freeze({
+        id: "test-rotor",
+        x: 1060,
+        y: 500,
+        width: 54,
+        height: 54,
+        kind: "rotor",
+        powered: false,
+        speed: 3.2
+      })
     ]),
     core: Object.freeze({ x: 1180, y: 570, width: 44, height: 80, kind: "power-core" })
   })
@@ -155,6 +164,9 @@ function updateLevelObjects(deltaTime) {
   });
   hazards.forEach((hazard) => {
     hazard.phase += deltaTime;
+    if (hazard.kind === "rotor" && (!hazard.powered || hazard.connected)) {
+      hazard.angle = (hazard.angle || 0) + hazard.speed * deltaTime;
+    }
   });
   core.phase += deltaTime;
 }
@@ -371,6 +383,7 @@ const player = {
   interactTimer: 0,
   landTimer: 0,
   facing: 1,
+  invulnerableTimer: 0,
 
   reset(spawn = activeLevel?.spawn) {
     this.x = spawn ? spawn.x : (canvas.width - PLAYER_CONSTANTS.width) / 2;
@@ -386,6 +399,7 @@ const player = {
     this.interactTimer = 0;
     this.landTimer = 0;
     this.facing = 1;
+    this.invulnerableTimer = 0;
   },
 
   queueJump() {
@@ -401,6 +415,7 @@ const player = {
   },
 
   update(deltaTime) {
+    this.invulnerableTimer = Math.max(0, this.invulnerableTimer - deltaTime);
     const wasGrounded = this.grounded;
     this.animationTime += deltaTime;
     this.interactTimer = Math.max(0, this.interactTimer - deltaTime);
@@ -537,6 +552,32 @@ const player = {
     } else if (!wasGrounded && this.grounded) {
       this.landTimer = 0.18;
     }
+
+    function updateRotorCollisions() {
+      if (player.invulnerableTimer > 0) {
+        return;
+      }
+
+      hazards.forEach((hazard) => {
+        if (hazard.kind !== "rotor") {
+          return;
+        }
+        const centerX = hazard.x + hazard.width / 2;
+        const centerY = hazard.y + hazard.height / 2;
+        const bladeRadius = hazard.width * 0.42;
+        const playerCenterX = player.x + PLAYER_CONSTANTS.width / 2;
+        const playerCenterY = player.y + PLAYER_CONSTANTS.height / 2;
+        const distance = Math.hypot(
+          playerCenterX - centerX,
+          playerCenterY - centerY
+        );
+        if (distance < bladeRadius + PLAYER_CONSTANTS.width * 0.35) {
+          player.velocityX = playerCenterX < centerX ? -520 : 520;
+          player.velocityY = -360;
+          player.invulnerableTimer = 0.9;
+        }
+      });
+    }
   },
 
   render() {
@@ -665,6 +706,7 @@ const stateMachine = {
         player.update(deltaTime);
         updateCrumblePlatforms(deltaTime);
         updateCircuit(deltaTime);
+        updateRotorCollisions();
         break;
       case STATES.MENU:
       case STATES.PAUSED:
@@ -824,16 +866,29 @@ const stateMachine = {
         circuit.nodes.get("source").height
       );
       hazards.forEach((hazard) => {
-        context.fillStyle = "#d05b57";
-        context.beginPath();
-        context.arc(
-          hazard.x + hazard.width / 2,
-          hazard.y + hazard.height / 2,
-          hazard.width / 2,
-          0,
-          Math.PI * 2
-        );
-        context.fill();
+        if (hazard.kind === "rotor") {
+          context.save();
+          context.translate(
+            hazard.x + hazard.width / 2,
+            hazard.y + hazard.height / 2
+          );
+          context.rotate(hazard.angle || 0);
+          context.fillStyle = "#d05b57";
+          context.fillRect(-4, -hazard.height * 0.55, 8, hazard.height * 1.1);
+          context.fillRect(-hazard.width * 0.55, -4, hazard.width * 1.1, 8);
+          context.restore();
+        } else {
+          context.fillStyle = "#d05b57";
+          context.beginPath();
+          context.arc(
+            hazard.x + hazard.width / 2,
+            hazard.y + hazard.height / 2,
+            hazard.width / 2,
+            0,
+            Math.PI * 2
+          );
+          context.fill();
+        }
       });
       context.fillStyle = core.connected ? "#82d4a5" : "#d4e157";
       context.fillRect(core.x, core.y, core.width, core.height);
