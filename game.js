@@ -21,6 +21,34 @@ const jumpKeys = new Set(["KeyW", "Space", "ArrowUp"]);
 const dropKeys = new Set(["KeyS", "ArrowDown"]);
 
 const LEVELS = Object.freeze({
+  reactor: Object.freeze({
+    name: "The Central Commutator Reactor",
+    spawn: Object.freeze({ x: 90, y: 588 }),
+    stages: 3,
+    platforms: Object.freeze([
+      Object.freeze({ x: 0, y: 650, width: 1280, height: 70, kind: "solid" }),
+      Object.freeze({ x: 260, y: 560, width: 160, height: 18, kind: "crumble" }),
+      Object.freeze({ x: 500, y: 540, width: 190, height: 24, kind: "solid" }),
+      Object.freeze({ x: 780, y: 560, width: 180, height: 18, kind: "crumble" })
+    ]),
+    devices: Object.freeze([
+      Object.freeze({ id: "q1", x: 330, y: 520, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 }),
+      Object.freeze({ id: "q2", x: 600, y: 500, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 }),
+      Object.freeze({ id: "q3", x: 850, y: 520, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1 })
+    ]),
+    source: Object.freeze({ x: 160, y: 535, width: 40, height: 40 }),
+    wires: Object.freeze([
+      Object.freeze({ id: "source-q1", from: "source", to: "q1" }),
+      Object.freeze({ id: "q1-q2", from: "q1", to: "q2" }),
+      Object.freeze({ id: "q2-q3", from: "q2", to: "q3" }),
+      Object.freeze({ id: "q3-core", from: "q3", to: "core" })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ id: "central-lock", x: 620, y: 430, width: 70, height: 70, kind: "rotor", powered: true, speed: 3.6 }),
+      Object.freeze({ id: "reactor-spore", x: 820, y: 390, width: 110, height: 110, kind: "spore", path: Object.freeze({ axis: "x", distance: 200, speed: 1.7 }) })
+    ]),
+    core: Object.freeze({ x: 1180, y: 570, width: 44, height: 80, kind: "power-core" })
+  }),
   sequenceVault: Object.freeze({
     name: "The Sequence Seed Vault",
     spawn: Object.freeze({ x: 90, y: 588 }),
@@ -200,6 +228,8 @@ let powerMeter = 0;
 let currentParticles = [];
 let sequenceProgress = new Map();
 let health = 3;
+let reactorStage = 1;
+let reactorCheckpoint = null;
 
 function createPlatforms(levelPlatforms) {
   return levelPlatforms.map((blueprint) => ({
@@ -300,6 +330,8 @@ function loadLevel(levelData) {
   currentParticles = [];
   sequenceProgress = new Map();
   health = 3;
+  reactorStage = 1;
+  reactorCheckpoint = null;
   devices.forEach((device) => {
     if (device.sequenceGroup) {
       sequenceProgress.set(device.sequenceGroup, 0);
@@ -474,7 +506,17 @@ function interactWithReachableDevice() {
     player.y + PLAYER_CONSTANTS.height / 2 - core.y - core.height / 2
   );
   if (coreDistance <= 110 && powerMeter >= 100 && core.connected) {
-    stateMachine.enter(STATES.LEVEL_COMPLETE);
+    if (activeLevel.stages && reactorStage < activeLevel.stages) {
+      reactorCheckpoint = {
+        x: player.x,
+        y: player.y,
+        stage: reactorStage
+      };
+      reactorStage += 1;
+      player.requestInteract();
+    } else {
+      stateMachine.enter(STATES.LEVEL_COMPLETE);
+    }
   }
 }
 
@@ -1130,6 +1172,15 @@ const stateMachine = {
       context.fillStyle = "#d8e7dc";
       context.font = "700 18px sans-serif";
       context.fillText(`HEALTH ${health}`, 24, 130);
+
+      if (activeLevel?.stages) {
+        context.fillStyle = "#d8e7dc";
+        context.fillText(
+          `REACTOR STAGE ${reactorStage}/${activeLevel.stages}`,
+          24,
+          165
+        );
+      }
 
       const reachableDevice = getReachableDevice();
       if (reachableDevice) {
