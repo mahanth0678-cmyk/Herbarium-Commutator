@@ -39,7 +39,15 @@ const LEVELS = Object.freeze({
       })
     ]),
     devices: Object.freeze([
-      Object.freeze({ id: "test-switch", x: 410, y: 520, width: 32, height: 40, kind: "commutator" })
+      Object.freeze({
+        id: "test-switch",
+        x: 410,
+        y: 520,
+        width: 32,
+        height: 40,
+        kind: "commutator",
+        orientations: 3
+      })
     ]),
     hazards: Object.freeze([
       Object.freeze({ id: "test-rotor", x: 1060, y: 500, width: 54, height: 54, kind: "rotor" })
@@ -81,7 +89,11 @@ function loadLevel(levelData) {
   platforms = createPlatforms(levelData.platforms);
   devices = levelData.devices.map((device) => ({
     ...device,
-    phase: 0
+    phase: 0,
+    orientation: 0,
+    orientationCount: device.orientations || 2,
+    flipTimer: 0,
+    flipDuration: 0.28
   }));
   hazards = levelData.hazards.map((hazard) => ({
     ...hazard,
@@ -108,11 +120,60 @@ function updateLevelObjects(deltaTime) {
   levelElapsed += deltaTime;
   devices.forEach((device) => {
     device.phase += deltaTime;
+    device.flipTimer = Math.max(0, device.flipTimer - deltaTime);
   });
   hazards.forEach((hazard) => {
     hazard.phase += deltaTime;
   });
   core.phase += deltaTime;
+}
+
+function getReachableDevice() {
+  const playerCenterX = player.x + PLAYER_CONSTANTS.width / 2;
+  const playerCenterY = player.y + PLAYER_CONSTANTS.height / 2;
+
+  return devices.find((device) => {
+    const deviceCenterX = device.x + device.width / 2;
+    const deviceCenterY = device.y + device.height / 2;
+    const distance = Math.hypot(
+      playerCenterX - deviceCenterX,
+      playerCenterY - deviceCenterY
+    );
+    return distance <= 110;
+  }) || null;
+}
+
+function flipCommutator(device) {
+  if (!device || device.kind !== "commutator") {
+    return false;
+  }
+
+  if (device.orientationCount < 2 || device.orientationCount > 4) {
+    throw new Error("Commutator orientation count must be between 2 and 4");
+  }
+
+  device.orientation = (device.orientation + 1) % device.orientationCount;
+  device.flipTimer = device.flipDuration;
+  return true;
+}
+
+function interactWithReachableDevice() {
+  if (stateMachine.current !== STATES.PLAYING) {
+    return;
+  }
+
+  const device = getReachableDevice();
+  if (flipCommutator(device)) {
+    player.requestInteract();
+  }
+}
+
+function getCanvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - bounds.left) * canvas.width / bounds.width,
+    y: (event.clientY - bounds.top) * canvas.height / bounds.height
+  };
 }
 
 function updatePlatforms(deltaTime) {
@@ -549,8 +610,40 @@ const stateMachine = {
         context.restore();
       });
       devices.forEach((device) => {
+        if (device.kind !== "commutator") {
+          context.fillStyle = "#d4e157";
+          context.fillRect(device.x, device.y, device.width, device.height);
+          return;
+        }
+
+        const flipProgress = device.flipTimer > 0 ?
+          1 - device.flipTimer / device.flipDuration : 1;
+        const flipScale = device.flipTimer > 0 ?
+          Math.cos(flipProgress * Math.PI) : 1;
+        const angle = device.orientation * Math.PI * 2 / device.orientationCount;
+        const centerX = device.x + device.width / 2;
+        const centerY = device.y + device.height / 2;
+
+        context.save();
+        context.translate(centerX, centerY);
+        context.scale(flipScale, 1);
+        context.rotate(angle);
+
+        context.strokeStyle = "#8fcf96";
+        context.lineWidth = 4;
+        context.beginPath();
+        context.moveTo(0, 12);
+        context.lineTo(0, -12);
+        context.stroke();
+
         context.fillStyle = "#d4e157";
-        context.fillRect(device.x, device.y, device.width, device.height);
+        context.beginPath();
+        context.ellipse(8, -8, 10, 5, -0.6, 0, Math.PI * 2);
+        context.fill();
+        context.beginPath();
+        context.ellipse(-8, 5, 10, 5, 0.6, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
       });
       hazards.forEach((hazard) => {
         context.fillStyle = "#d05b57";
@@ -567,6 +660,25 @@ const stateMachine = {
       context.fillStyle = "#74c69d";
       context.fillRect(core.x, core.y, core.width, core.height);
       player.render();
+
+      const reachableDevice = getReachableDevice();
+      if (reachableDevice) {
+        context.fillStyle = "#07110d";
+        context.fillRect(
+          reachableDevice.x - 28,
+          reachableDevice.y - 38,
+          reachableDevice.width + 56,
+          26
+        );
+        context.fillStyle = "#d8e7dc";
+        context.font = "700 16px sans-serif";
+        context.textAlign = "center";
+        context.fillText(
+          "E / CLICK FLIP",
+          reachableDevice.x + reachableDevice.width / 2,
+          reachableDevice.y - 20
+        );
+      }
 
       context.fillStyle = "#d8e7dc";
       context.font = "24px sans-serif";
@@ -627,7 +739,7 @@ window.addEventListener("keydown", (event) => {
 
   if (event.code === "KeyE" && !event.repeat) {
     event.preventDefault();
-    player.requestInteract();
+    interactWithReachableDevice();
   }
 
   if (event.code === "KeyR" && !event.repeat) {
@@ -638,6 +750,24 @@ window.addEventListener("keydown", (event) => {
 
 window.addEventListener("keyup", (event) => {
   heldKeys.delete(event.code);
+});
+
+canvas.addEventListener("click", (event) => {
+  if (stateMachine.current !== STATES.PLAYING) {
+    return;
+  }
+
+  const point = getCanvasPoint(event);
+  const clickedDevice = devices.find((device) =>
+    point.x >= device.x &&
+    point.x <= device.x + device.width &&
+    point.y >= device.y &&
+    point.y <= device.y + device.height
+  );
+
+  if (clickedDevice && getReachableDevice() === clickedDevice) {
+    interactWithReachableDevice();
+  }
 });
 
 let previousTime = performance.now();
