@@ -7,10 +7,10 @@ const PLAYER_CONSTANTS = Object.freeze({
   width: 46,
   height: 62,
   acceleration: 2200,
-  maxSpeed: 330,
+  maxSpeed: 340,
   friction: 2400,
   gravity: 1900,
-  jumpSpeed: 650,
+  jumpSpeed: 670,
   coyoteTime: 0.1,
   jumpBufferTime: 0.1,
   floorY: 650
