@@ -806,6 +806,48 @@ const player = {
         return;
       }
 
+      function drawEnvironment() {
+        const levelIndex = LEVEL_KEYS.indexOf(
+          activeLevel === LEVELS.awakening ? "awakening" :
+          activeLevel === LEVELS.contaminated ? "contaminated" :
+          activeLevel === LEVELS.rotorOrangery ? "rotorOrangery" :
+          activeLevel === LEVELS.sequenceVault ? "sequenceVault" :
+          "reactor"
+        );
+        const darkness = Math.max(0, levelIndex - 1) * 8;
+        context.fillStyle = `rgb(${9 - darkness}, ${32 - darkness}, ${25 - darkness})`;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+
+        context.strokeStyle = "rgba(170, 220, 190, 0.25)";
+        context.lineWidth = 3;
+        for (let x = 40; x < canvas.width; x += 160) {
+          context.beginPath();
+          context.moveTo(x, 0);
+          context.lineTo(x, canvas.height);
+          context.stroke();
+        }
+        context.beginPath();
+        context.moveTo(0, 120);
+        context.lineTo(canvas.width, 120);
+        context.stroke();
+
+        context.fillStyle = "#315f49";
+        for (let x = 20; x < canvas.width; x += 90) {
+          context.beginPath();
+          context.ellipse(x, 610, 18, 45, -0.35, 0, Math.PI * 2);
+          context.fill();
+        }
+
+        context.strokeStyle = "#7f9186";
+        context.lineWidth = 8;
+        context.beginPath();
+        context.moveTo(0, 160);
+        context.lineTo(canvas.width, 160);
+        context.moveTo(0, 620);
+        context.lineTo(canvas.width, 620);
+        context.stroke();
+      }
+
       hazards.forEach((hazard) => {
         if (hazard.kind !== "rotor") {
           return;
@@ -979,6 +1021,7 @@ const stateMachine = {
     context.fillRect(0, 0, canvas.width, canvas.height);
 
     if (this.current === STATES.PLAYING || this.current === STATES.PAUSED) {
+      drawEnvironment();
       circuit.wires.forEach((wire) => {
         const from = circuit.nodes.get(wire.from);
         const to = circuit.nodes.get(wire.to);
