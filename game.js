@@ -21,6 +21,33 @@ const jumpKeys = new Set(["KeyW", "Space", "ArrowUp"]);
 const dropKeys = new Set(["KeyS", "ArrowDown"]);
 
 const LEVELS = Object.freeze({
+  sequenceVault: Object.freeze({
+    name: "The Sequence Seed Vault",
+    spawn: Object.freeze({ x: 90, y: 588 }),
+    platforms: Object.freeze([
+      Object.freeze({ x: 0, y: 650, width: 1280, height: 70, kind: "solid" }),
+      Object.freeze({ x: 250, y: 560, width: 210, height: 24, kind: "solid" }),
+      Object.freeze({ x: 540, y: 540, width: 190, height: 24, kind: "solid" }),
+      Object.freeze({ x: 820, y: 560, width: 250, height: 24, kind: "solid" })
+    ]),
+    devices: Object.freeze([
+      Object.freeze({ id: "v1", x: 300, y: 520, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1, sequenceGroup: "vault", sequenceOrder: 1 }),
+      Object.freeze({ id: "v2", x: 620, y: 500, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1, sequenceGroup: "vault", sequenceOrder: 2 }),
+      Object.freeze({ id: "v3", x: 890, y: 520, width: 32, height: 40, kind: "commutator", orientations: 2, targetOrientation: 1, sequenceGroup: "vault", sequenceOrder: 3 })
+    ]),
+    source: Object.freeze({ x: 160, y: 535, width: 40, height: 40 }),
+    wires: Object.freeze([
+      Object.freeze({ id: "source-v1", from: "source", to: "v1" }),
+      Object.freeze({ id: "v1-v2", from: "v1", to: "v2" }),
+      Object.freeze({ id: "v2-v3", from: "v2", to: "v3" }),
+      Object.freeze({ id: "v3-core", from: "v3", to: "core" }),
+      Object.freeze({ id: "source-v3", from: "source", to: "v3" })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ id: "vault-spore", x: 500, y: 410, width: 100, height: 100, kind: "spore", path: Object.freeze({ axis: "x", distance: 170, speed: 1.4 }) })
+    ]),
+    core: Object.freeze({ x: 1180, y: 570, width: 44, height: 80, kind: "power-core" })
+  }),
   rotorOrangery: Object.freeze({
     name: "The Rotor Orangery",
     spawn: Object.freeze({ x: 90, y: 588 }),
